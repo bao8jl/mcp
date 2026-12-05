@@ -596,7 +596,13 @@ async function handleApi(req, res, url) {
     json(res, 200, {
       connected: true,
       startedAt,
-      relayClients: 3,
+      relayClients: 4,
+      relayPeerList: [
+        { kind: "mcp", id: "a1b2c3d4", name: "Zed", title: null, version: "0.215.0", connectedAt: startedAt },
+        { kind: "mcp", id: "b2c3d4e5", name: "claude-code", title: null, version: "2.1.0", connectedAt: startedAt },
+        { kind: "mcp", id: "c3d4e5f6", name: "some-harness", title: null, version: "1.0.0", connectedAt: startedAt },
+        { kind: "relay", id: "relay-0", name: null, title: null, version: null, connectedAt: null },
+      ],
       clients: mockClients.map((client) => ({
         ...client,
         semanticIndex:
@@ -1094,6 +1100,18 @@ const server = http.createServer(async (req, res) => {
     "/decompiler-observations",
   ]).has(url.pathname);
 
+  if (url.pathname === "/api/harness-icon") {
+    const name = url.searchParams.get("name") || "";
+    if (!/^[a-zA-Z0-9-]{1,48}$/.test(name)) return text(res, 400, "Invalid icon name");
+    try {
+      const svg = await fs.readFile(path.join(assetsDir, "harness-icons", name + ".svg"));
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+      res.end(svg);
+    } catch {
+      text(res, 404, "Icon not found");
+    }
+    return;
+  }
   if (url.pathname.startsWith("/api/") || connectorRoute) {
     const handled = await handleApi(req, res, url);
     if (!handled) json(res, 404, { error: "Mock API route not found" });

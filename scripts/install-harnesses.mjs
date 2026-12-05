@@ -2600,9 +2600,17 @@ function detectHarnessAvailability(harness) {
 
   for (const check of checksById[harness.id] || [configCheck(harness)]) {
     const result = check();
-    if (result) return { detected: true, reason: result };
+    if (!result) continue;
+    const configFile = detectionConfigPaths(harness).find((filePath) => exists(filePath));
+    return { detected: true, reason: configFile ? `config ${shrinkHome(configFile)}` : result };
   }
   return { detected: false, reason: "" };
+}
+
+function detectionConfigPaths(harness) {
+  if (harness.id === "claude-code") return [homePath(".claude.json")];
+  if (harness.id === "vscode-copilot") return [path.join(path.dirname(vscodeSettingsPath()), "mcp.json")];
+  return configPaths(harness.config);
 }
 
 function commandCheck(command) {

@@ -291,6 +291,47 @@ function renderHarnessManualInstall() {
         '</div>';
 }
 
+const HARNESS_INSTALL_ICONS = {
+    codex: ['codex', true],
+    'claude-code': ['claude', false],
+    opencode: ['opencode', true],
+    cursor: ['cursor', true],
+    trae: ['trae', false],
+    antigravity: ['antigravity', false],
+    'gemini-cli': ['gemini', false],
+    'github-copilot': ['copilot', true],
+    'vscode-copilot': ['vscode', false],
+    zed: ['zed', true],
+    amp: ['amp', false],
+    blackbox: ['blackbox', false],
+    cline: ['cline', false],
+    'claude-desktop': ['claudeDesktop', false],
+    'deep-agents': ['deepAgents', false],
+    'kimi-cli': ['kimi', false],
+    augment: ['augment', false],
+    continue: ['continue', false],
+    'devin-terminal': ['devin', false],
+    goose: ['goose', false],
+    'iflow-cli': ['iflow', false],
+    'kilo-code': ['kilo', true],
+    'kiro-cli': ['kiro', false],
+    'mistral-vibe': ['vibe', false],
+    openhands: ['openhands', false],
+    'qwen-code': ['qwen', true],
+    'rovo-dev': ['rovo', false],
+    'roo-code': ['roo', false],
+    'tabnine-cli': ['tabnine', false],
+    windsurf: ['windsurf', true],
+    zcode: ['zcode', false],
+};
+
+function harnessInstallIconName(id) {
+    const [name, themed] = HARNESS_INSTALL_ICONS[id] || ['relay', false];
+    if (!themed) return name;
+    const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark');
+    return name + (dark ? '-dark' : '-light');
+}
+
 function renderHarnessInstaller() {
     const harnesses = detectedHarnesses();
     const validIds = new Set(harnesses.map((harness) => harness.id));
@@ -325,6 +366,7 @@ function renderHarnessInstaller() {
         const checked = addClientHarnessSelected.has(harness.id);
         return '<label class="add-client-harness-target">' +
             '<input class="add-client-harness-check" type="checkbox" data-harness-id="' + escapeHtml(harness.id) + '"' + (checked ? ' checked' : '') + '>' +
+            '<img class="add-client-harness-icon" src="/api/harness-icon?name=' + encodeURIComponent(harnessInstallIconName(harness.id)) + '" alt="" width="18" height="18" decoding="async">' +
             '<span class="add-client-harness-copy">' +
             '<span class="add-client-harness-name">' + escapeHtml(harness.name || harness.id) + '</span>' +
             '<span class="add-client-harness-reason">' + escapeHtml(harness.reason || 'Detected locally') + '</span>' +

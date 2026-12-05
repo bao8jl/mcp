@@ -297,6 +297,40 @@
     renderActions();
   }
 
+  const harnessIcons = {
+    codex: "codex-dark",
+    "claude-code": "claude",
+    opencode: "opencode-dark",
+    cursor: "cursor-dark",
+    trae: "trae",
+    antigravity: "antigravity",
+    "gemini-cli": "gemini",
+    "github-copilot": "copilot-dark",
+    "vscode-copilot": "vscode",
+    zed: "zed-dark",
+    amp: "amp",
+    blackbox: "blackbox",
+    cline: "cline",
+    "claude-desktop": "claudeDesktop",
+    "deep-agents": "deepAgents",
+    "kimi-cli": "kimi",
+    augment: "augment",
+    continue: "continue",
+    "devin-terminal": "devin",
+    goose: "goose",
+    "iflow-cli": "iflow",
+    "kilo-code": "kilo-dark",
+    "kiro-cli": "kiro",
+    "mistral-vibe": "vibe",
+    openhands: "openhands",
+    "qwen-code": "qwen-dark",
+    "rovo-dev": "rovo",
+    "roo-code": "roo",
+    "tabnine-cli": "tabnine",
+    windsurf: "windsurf-dark",
+    zcode: "zcode",
+  };
+
   function createHarnessRow(harness, index) {
     const label = document.createElement("label");
     label.className = "harness-row";
@@ -311,6 +345,15 @@
       else state.selected.delete(harness.id);
       renderActions();
     });
+
+    const icon = document.createElement("img");
+    icon.className = "harness-icon";
+    icon.alt = "";
+    icon.width = 22;
+    icon.height = 22;
+    icon.decoding = "async";
+    icon.src = `/harness-icon?name=${encodeURIComponent(harnessIcons[harness.id] || "relay")}`;
+    icon.addEventListener("error", () => { icon.style.visibility = "hidden"; }, { once: true });
 
     const copy = document.createElement("span");
     copy.className = "harness-copy";
@@ -338,7 +381,7 @@
         ? "Detected"
         : "Not found";
 
-    label.append(checkbox, copy, status);
+    label.append(checkbox, icon, copy, status);
     return label;
   }
 

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -7,10 +7,23 @@ import { SERVER_NAME } from "../../config.js";
 import { readJsonBody } from "../body.js";
 import { createMcpServer } from "../../mcp/server.js";
 
+export interface McpClientInfo {
+  name: string | null;
+  title: string | null;
+  version: string | null;
+}
+
 interface McpSession {
   transport: StreamableHTTPServerTransport;
   server: ReturnType<typeof createMcpServer>;
   expiry: NodeJS.Timeout;
+  clientInfo: McpClientInfo;
+  connectedAt: number;
+}
+
+export interface McpSessionSummary extends McpClientInfo {
+  id: string;
+  connectedAt: number;
 }
 
 const sessions = new Map<string, McpSession>();
@@ -61,6 +74,32 @@ export function getActiveMcpSessionCount(): number {
   return sessions.size;
 }
 
+function cleanInfoString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64);
+  return text || null;
+}
+
+export function sanitizeClientInfo(body: unknown): McpClientInfo {
+  const info = (body as { params?: { clientInfo?: Record<string, unknown> } } | null)?.params?.clientInfo;
+  const source = info && typeof info === "object" ? info : {};
+  return {
+    name: cleanInfoString(source.name),
+    title: cleanInfoString(source.title),
+    version: cleanInfoString(source.version),
+  };
+}
+
+export function getActiveMcpSessions(): McpSessionSummary[] {
+  return [...sessions.entries()]
+    .map(([id, session]) => ({
+      id: createHash("sha256").update(id).digest("hex").slice(0, 8),
+      ...session.clientInfo,
+      connectedAt: session.connectedAt,
+    }))
+    .sort((a, b) => a.connectedAt - b.connectedAt);
+}
+
 function sessionId(req: IncomingMessage): string | null {
   const value = req.headers["mcp-session-id"];
   return typeof value === "string" && value ? value : null;
@@ -109,6 +148,7 @@ export async function POST(
   }
 
   let initializedSessionId: string | null = null;
+  const clientInfo = sanitizeClientInfo(body);
   const server = createMcpServer(requestedServerName(req));
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: randomUUID,
@@ -119,6 +159,8 @@ export async function POST(
         transport,
         server,
         expiry: setTimeout(() => disposeSession(id), SESSION_IDLE_TIMEOUT_MS),
+        clientInfo,
+        connectedAt: Date.now(),
       };
       session.expiry.unref();
       sessions.set(id, session);

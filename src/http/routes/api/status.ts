@@ -4,7 +4,7 @@ import { getActiveClients } from "../../../bridge/handlers/shared/registry.js";
 import { getScriptSourceIndex } from "../../../bridge/handlers/shared/script-source-store.js";
 import { loadSemanticSettings, validateSemanticSettings } from "../../../semantic/settings.js";
 import { getSemanticIndexStats } from "../../../semantic/vector-index.js";
-import { getActiveMcpSessionCount } from "../mcp.js";
+import { getActiveMcpSessions } from "../mcp.js";
 
 import { serverStartTime } from "../../../config.js";
 
@@ -13,9 +13,21 @@ export async function GET(_req: IncomingMessage, res: ServerResponse): Promise<v
   const active = getActiveClients();
   const settings = await loadSemanticSettings();
   const canReadSemanticStats = validateSemanticSettings(settings) === null;
-  const mcpSessions = getActiveMcpSessionCount();
+  const mcpPeerList = getActiveMcpSessions();
+  const mcpSessions = mcpPeerList.length;
   const legacyRelayClients = relayClients.size;
   const relayPeers = mcpSessions + legacyRelayClients;
+  const relayPeerList = [
+    ...mcpPeerList.map((peer) => ({ kind: "mcp", ...peer })),
+    ...Array.from({ length: legacyRelayClients }, (_, i) => ({
+      kind: "relay",
+      id: "relay-" + i,
+      name: null,
+      title: null,
+      version: null,
+      connectedAt: null,
+    })),
+  ];
 
   res.writeHead(200, { "Content-Type": "application/json" });
   res.end(
@@ -31,6 +43,7 @@ export async function GET(_req: IncomingMessage, res: ServerResponse): Promise<v
       relayPeers,
       mcpSessions,
       legacyRelayClients,
+      relayPeerList,
       clients: active.map((c) => {
         const scriptIndex = getScriptSourceIndex({
           clientId: c.clientId,

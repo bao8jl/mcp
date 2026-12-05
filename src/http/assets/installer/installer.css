@@ -265,7 +265,7 @@ button { color: inherit; }
 .harness-row {
   min-height: 70px;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 32px 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 11px 16px;
@@ -287,6 +287,11 @@ button { color: inherit; }
 }
 .harness-row:hover { background: var(--surface-hover); }
 .harness-row:focus-within { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.harness-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
 .harness-check {
   width: 16px;
   height: 16px;
@@ -1379,7 +1384,11 @@ body.is-installation-success .installer-footer {
     height: 36px;
   }
   .harness-row {
-    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-columns: 28px 22px minmax(0, 1fr);
+  }
+  .harness-icon {
+    width: 20px;
+    height: 20px;
   }
   .skill-explainer {
     grid-template-columns: 1fr;

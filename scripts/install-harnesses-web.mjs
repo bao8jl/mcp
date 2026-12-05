@@ -47,7 +47,9 @@ const contentTypes = new Map([
   [".html", "text/html; charset=utf-8"],
   [".css", "text/css; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
+  [".svg", "image/svg+xml"],
 ]);
+const harnessIconsDir = path.join(repoRoot, "src", "http", "assets", "dashboard", "harness-icons");
 
 const server = http.createServer(async (request, response) => {
   try {
@@ -152,6 +154,26 @@ const server = http.createServer(async (request, response) => {
 
     if (request.method !== "GET" && request.method !== "HEAD") {
       sendJson(response, 405, { error: "Method not allowed." }, { Allow: "GET, HEAD" });
+      return;
+    }
+
+    if (url.pathname === "/harness-icon") {
+      const iconName = url.searchParams.get("name") || "";
+      if (!/^[a-zA-Z0-9-]{1,48}$/.test(iconName)) {
+        sendJson(response, 400, { error: "Invalid icon name." });
+        return;
+      }
+      const iconBody = await fs.readFile(path.join(harnessIconsDir, `${iconName}.svg`)).catch(() => null);
+      if (!iconBody) {
+        sendJson(response, 404, { error: "Not found." });
+        return;
+      }
+      response.writeHead(200, securityHeaders({
+        "Content-Type": "image/svg+xml",
+        "Cache-Control": "max-age=3600",
+      }));
+      if (request.method === "HEAD") response.end();
+      else response.end(iconBody);
       return;
     }
 

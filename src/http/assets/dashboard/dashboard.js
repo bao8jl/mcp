@@ -10,6 +10,7 @@ let dashboardMode = 'home'; // 'home' or 'client'
 let clients = [];
 let toolCallCount = 0;
 let currentRelays = 0;
+let currentRelayPeers = [];
 let currentConnected = false;
 let semanticSearchEnabled = true;
 let settingsProvider = 'openai';
@@ -2431,13 +2432,114 @@ window.addEventListener('scroll', closeFileMenu, true);
 /* ── Server graph ────────────────────────────────────────── */
 let lastGraphKey = '';
 
+const HARNESS_ICON_PATHS = {
+    zed: '<path d="M5 6h14L5 18h14"/>',
+    claude: '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m5.6 5.6 12.8 12.8"/><path d="m18.4 5.6-12.8 12.8"/>',
+    codex: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 10 3 2-3 2"/><path d="M12 15h5"/>',
+    cursor: '<path d="M5 3l14 7-6 2-2 6z"/>',
+    vscode: '<path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/>',
+    gemini: '<path d="M12 3c.6 4.8 4.2 8.4 9 9-4.8.6-8.4 4.2-9 9-.6-4.8-4.2-8.4-9-9 4.8-.6 8.4-4.2 9-9z"/>',
+    opencode: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/>',
+    windsurf: '<path d="M3 9c3-3 6 3 9 0s6 3 9 0"/><path d="M3 15c3-3 6 3 9 0s6 3 9 0"/>',
+    cline: '<circle cx="12" cy="12" r="8"/><path d="M9 10v1"/><path d="M15 10v1"/><path d="M9 15c2 1.5 4 1.5 6 0"/>',
+    copilot: '<rect x="4" y="8" width="16" height="11" rx="4"/><path d="M9 13v1"/><path d="M15 13v1"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/>',
+    claudeDesktop: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M12 7.5v6"/><path d="M9 10.5h6"/>',
+    roo: '<path d="M4 20c0-6 3-10 8-10 3 0 5-2 5-5"/><path d="M17 5h3"/><path d="M12 10l4 10"/><path d="M8 20h12"/>',
+    trae: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 9h10"/><path d="M12 9v7"/>',
+    antigravity: '<path d="M12 21V7"/><path d="m6 13 6-6 6 6"/><path d="M6 3h12"/>',
+    amp: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    blackbox: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>',
+    deepAgents: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4"/><path d="M12 11 5.8 17.4"/><path d="m12 11 6.2 6.4"/>',
+    kimi: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    augment: '<path d="M12 4v16"/><path d="M4 12h16"/><circle cx="12" cy="12" r="9"/>',
+    continue: '<path d="m6 6 6 6-6 6"/><path d="m13 6 6 6-6 6"/>',
+    devin: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
+    goose: '<path d="M9 20c-3 0-5-2-5-5 0-2 2-4 5-4h3V7a3 3 0 0 1 6 0"/><path d="M18 7h3"/><path d="M12 11c3 0 5 2 5 5"/>',
+    iflow: '<path d="M3 8c3 0 3 4 6 4s3-4 6-4 3 4 6 4"/><path d="M3 16c3 0 3-4 6-4"/><path d="M15 16c3 0 3-4 6-4"/>',
+    kilo: '<path d="M6 4v16"/><path d="m18 4-9 8 9 8"/>',
+    kiro: '<path d="M6 20V11a6 6 0 0 1 12 0v9l-3-2-3 2-3-2z"/><path d="M10 11v1"/><path d="M14 11v1"/>',
+    vibe: '<path d="M3 12h3l3-7 4 14 3-7h5"/>',
+    openhands: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6"/><path d="M11 11V3.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 11V5a1.5 1.5 0 0 1 3 0v8"/><path d="M17 9a1.5 1.5 0 0 1 3 0v4a8 8 0 0 1-8 8 7 7 0 0 1-6-3l-2.5-4.5a1.5 1.5 0 0 1 2.6-1.5L8 13"/>',
+    qwen: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="m12 12 8-4.5"/><path d="M12 12v9"/><path d="M12 12 4 7.5"/>',
+    rovo: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16"/><circle cx="12" cy="12" r="2"/>',
+    tabnine: '<path d="M12 3 20 8v8l-8 5-8-5V8z"/><path d="M9 12h6"/>',
+    zcode: '<path d="M7 7h10L7 17h10"/><path d="m4 4-2 8 2 8"/><path d="m20 4 2 8-2 8"/>',
+    relay: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
+};
+
+const HARNESS_MATCHERS = [
+    { id: 'claudeDesktop', name: 'Claude Desktop', test: /claude[\s_-]*(ai|desktop)/i },
+    { id: 'claude', name: 'Claude Code', test: /claude/i },
+    { id: 'zcode', name: 'ZCode', test: /\bz-?code\b/i },
+    { id: 'zed', name: 'Zed', test: /\bzed\b/i },
+    { id: 'codex', name: 'Codex', test: /codex/i },
+    { id: 'cursor', name: 'Cursor', test: /cursor/i },
+    { id: 'kilo', name: 'Kilo Code', test: /kilo/i },
+    { id: 'roo', name: 'Roo Code', test: /\broo\b|roo[\s_-]*(code|cline)/i },
+    { id: 'cline', name: 'Cline', test: /cline/i },
+    { id: 'qwen', name: 'Qwen Code', test: /qwen/i },
+    { id: 'gemini', name: 'Gemini CLI', test: /gemini/i },
+    { id: 'opencode', name: 'OpenCode', test: /open-?code/i },
+    { id: 'openhands', name: 'OpenHands', test: /open-?hands/i },
+    { id: 'windsurf', name: 'Windsurf', test: /windsurf|codeium/i },
+    { id: 'trae', name: 'Trae', test: /\btrae/i },
+    { id: 'antigravity', name: 'Antigravity', test: /antigravity/i },
+    { id: 'amp', name: 'Amp', test: /\bamp\b|ampcode/i },
+    { id: 'blackbox', name: 'BLACKBOX AI', test: /blackbox/i },
+    { id: 'deepAgents', name: 'Deep Agents', test: /deep[\s_-]*agents?/i },
+    { id: 'kimi', name: 'Kimi CLI', test: /kimi/i },
+    { id: 'kiro', name: 'Kiro CLI', test: /kiro/i },
+    { id: 'augment', name: 'Augment', test: /augment|auggie/i },
+    { id: 'continue', name: 'Continue', test: /continue/i },
+    { id: 'devin', name: 'Devin', test: /devin/i },
+    { id: 'goose', name: 'Goose', test: /goose/i },
+    { id: 'iflow', name: 'iFlow CLI', test: /iflow/i },
+    { id: 'vibe', name: 'Mistral Vibe', test: /mistral|\bvibe\b/i },
+    { id: 'rovo', name: 'Rovo Dev', test: /rovo/i },
+    { id: 'tabnine', name: 'Tabnine CLI', test: /tabnine/i },
+    { id: 'copilot', name: 'GitHub Copilot', test: /copilot/i },
+    { id: 'vscode', name: 'VS Code', test: /vs-?code|visual studio code/i },
+];
+
+function describeRelayPeer(peer, index) {
+    const raw = (peer && (peer.title || peer.name)) || '';
+    const match = raw ? HARNESS_MATCHERS.find(m => m.test.test(peer.name || '') || m.test.test(peer.title || '')) : null;
+    const version = peer && peer.version ? ' ' + peer.version : '';
+    if (match) return { icon: match.id, name: match.name, label: getInitials(match.name), tooltip: match.name + version + (raw && raw !== match.name ? ' (' + raw + ')' : '') };
+    if (raw) return { icon: null, name: raw, label: 'R' + (index + 1), tooltip: raw + version };
+    if (peer && peer.kind === 'relay') return { icon: 'relay', name: 'Relay', label: 'R' + (index + 1), tooltip: 'Legacy relay peer' };
+    return { icon: null, name: '', label: 'R' + (index + 1), tooltip: 'Unknown MCP client' };
+}
+
+const HARNESS_LOGOS = {
+    zed: 'themed', codex: 'themed', cursor: 'themed', opencode: 'themed', copilot: 'themed',
+    windsurf: 'themed', kilo: 'themed', qwen: 'themed',
+    claude: 'single', claudeDesktop: 'single', antigravity: 'single', gemini: 'single', vscode: 'single',
+    kiro: 'single', kimi: 'single', devin: 'single', vibe: 'single', rovo: 'single', deepAgents: 'single',
+};
+
+function harnessLogoName(id) {
+    const kind = HARNESS_LOGOS[id];
+    if (!kind) return null;
+    if (kind === 'single') return id;
+    const dark = getComputedStyle(document.documentElement).colorScheme.trim() !== 'light';
+    return id + (dark ? '-dark' : '-light');
+}
+
+function renderHarnessIcon(id, x, y, size) {
+    const logo = harnessLogoName(id);
+    if (logo) return '<image href="/api/harness-icon?name='+encodeURIComponent(logo)+'" x="'+(x-size/2)+'" y="'+(y-size/2)+'" width="'+size+'" height="'+size+'" preserveAspectRatio="xMidYMid meet"/>';
+    return '<svg x="'+(x-size/2)+'" y="'+(y-size/2)+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+HARNESS_ICON_PATHS[id]+'</svg>';
+}
+
 function layoutGraphSide(count, side, w, h, makeNode) {
     if (count <= 0) return [];
 
     const cx = w / 2;
     const cy = h / 2;
     const yPad = 28;
-    const availableY = Math.max(120, h - yPad * 2);
+    const labelPad = 16;
+    const availableY = Math.max(120, h - yPad * 2 - labelPad);
     const minRowGap = 44;
     const maxRows = Math.max(1, Math.floor(availableY / minRowGap) + 1);
     const sidePad = Math.max(42, Math.min(64, w * 0.05));
@@ -2454,6 +2556,7 @@ function layoutGraphSide(count, side, w, h, makeNode) {
     const density = Math.min(rowGap || 999, colGap || 999);
     const radius = density < 28 ? 11 : density < 36 ? 13 : density < 44 ? 16 : 20;
     const fontSize = radius <= 12 ? 8 : radius <= 14 ? 9 : 10;
+    const labelRoom = (rows <= 1 || rowGap >= radius * 2 + 18) && (cols <= 1 || colGap >= 72);
     const nodes = [];
 
     for (let col = 0; col < cols; col++) {
@@ -2467,9 +2570,10 @@ function layoutGraphSide(count, side, w, h, makeNode) {
             nodes.push({
                 ...makeNode(index),
                 x,
-                y: cy - columnHeight / 2 + row * rowGap,
+                y: (rowsInCol > 1 ? cy - labelPad / 2 : cy) - columnHeight / 2 + row * rowGap,
                 r: radius,
-                fontSize
+                fontSize,
+                labelRoom
             });
         }
     }
@@ -2479,10 +2583,11 @@ function layoutGraphSide(count, side, w, h, makeNode) {
 
 function renderServerGraph() {
     const el = $('serverGraph'); if (!el) return;
-    const rc = Math.max(currentRelays, 0), cc = clients.length;
+    const rc = Math.max(currentRelays, currentRelayPeers.length, 0), cc = clients.length;
+    const peers = Array.from({ length: rc }, (_, i) => describeRelayPeer(currentRelayPeers[i], i));
     const w = Math.max(320, Math.round(el.clientWidth || 600));
     const h = Math.max(260, Math.round(el.clientHeight || 300));
-    const graphKey = w + ':' + h + ':' + rc + ':' + cc + ':' + clients.map(c => [c.clientId, c.userId, c.username].join('/')).join(',');
+    const graphKey = w + ':' + h + ':' + getComputedStyle(document.documentElement).colorScheme + ':' + rc + ':' + cc + ':' + peers.map(p => p.tooltip).join(',') + ':' + clients.map(c => [c.clientId, c.userId, c.username].join('/')).join(',');
     $('serverStatClients').textContent = cc;
     $('serverStatRelays').textContent = rc;
     const ss = $('serverStatStatus');
@@ -2491,11 +2596,18 @@ function renderServerGraph() {
     if (graphKey === lastGraphKey) return;
     lastGraphKey = graphKey;
     const cx = w/2, cy = h/2;
-    const leftNodes = layoutGraphSide(rc, 'l', w, h, (i) => ({ label: 'R' + (i + 1) }));
+    const leftNodes = layoutGraphSide(rc, 'l', w, h, (i) => peers[i]);
     const rightNodes = layoutGraphSide(cc, 'r', w, h, (i) => ({
         label: getInitials(clients[i].username || ''),
+        name: clients[i].username || '',
+        tooltip: [clients[i].username, clients[i].placeName].filter(Boolean).join(' in ') || 'Roblox client',
         userId: clients[i].userId
     }));
+    const nodeLabel = (n) => {
+        if (!n.name || !n.labelRoom) return '';
+        const text = n.name.length > 16 ? n.name.slice(0, 15) + '...' : n.name;
+        return '<text x="'+n.x+'" y="'+(n.y+n.r+12)+'" text-anchor="middle" fill="var(--text-tertiary)" font-size="10">'+escapeHtml(text)+'</text>';
+    };
     const colors = [
         'var(--graph-edge-1)',
         'var(--graph-edge-2)',
@@ -2536,10 +2648,18 @@ function renderServerGraph() {
     s += '<path d="M0.6 14.8l8.4 4.2 8.4-4.2" fill="none" stroke="var(--text)" stroke-width="1.5" stroke-linejoin="round"/>';
     s += '</g>';
     leftNodes.forEach(n => {
+        s += '<g><title>'+escapeHtml(n.tooltip)+'</title>';
         s += '<circle cx="'+n.x+'" cy="'+n.y+'" r="'+n.r+'" fill="var(--graph-node-bg)" stroke="var(--border-light)" stroke-width="1"/>';
-        s += '<text x="'+n.x+'" y="'+(n.y+Math.max(3, n.fontSize/2.5))+'" text-anchor="middle" fill="var(--text-secondary)" font-size="'+n.fontSize+'" font-family="var(--mono)">'+escapeHtml(n.label)+'</text>';
+        if (n.icon) {
+            s += renderHarnessIcon(n.icon, n.x, n.y, Math.round(n.r * 1.05));
+        } else {
+            s += '<text x="'+n.x+'" y="'+(n.y+Math.max(3, n.fontSize/2.5))+'" text-anchor="middle" fill="var(--text-secondary)" font-size="'+n.fontSize+'" font-family="var(--mono)">'+escapeHtml(n.label)+'</text>';
+        }
+        s += nodeLabel(n);
+        s += '</g>';
     });
     rightNodes.forEach((n,i) => {
+        s += '<g><title>'+escapeHtml(n.tooltip)+'</title>';
         s += '<circle cx="'+n.x+'" cy="'+n.y+'" r="'+n.r+'" fill="var(--graph-node-bg)" stroke="var(--border-light)" stroke-width="1"/>';
         if (n.userId) {
             const avatarSize = Math.max(16, (n.r - 2) * 2);
@@ -2547,6 +2667,8 @@ function renderServerGraph() {
         } else {
             s += '<text x="'+n.x+'" y="'+(n.y+Math.max(3, n.fontSize/2.5))+'" text-anchor="middle" fill="var(--text-secondary)" font-size="'+n.fontSize+'" font-family="var(--mono)">'+escapeHtml(n.label)+'</text>';
         }
+        s += nodeLabel(n);
+        s += '</g>';
     });
     if (rc===0 && cc===0) {
         s += '<text x="'+cx+'" y="'+(cy+50)+'" text-anchor="middle" fill="var(--text-tertiary)" font-size="13">No peers connected</text>';
@@ -4313,6 +4435,7 @@ async function updateStatus() {
         const data = await res.json();
         clients = data.clients || [];
         currentRelays = data.relayClients || 0;
+        currentRelayPeers = Array.isArray(data.relayPeerList) ? data.relayPeerList : [];
         currentConnected = !!data.connected;
         if (data.startedAt) startTime = data.startedAt;
 
