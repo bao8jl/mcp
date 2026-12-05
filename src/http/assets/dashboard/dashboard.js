@@ -327,7 +327,7 @@ const decompilerProviderUi = {
     },
     composite: {
         label: 'Composite',
-        byline: 'mspaint',
+        byline: 'upio',
         description: 'Hosted Composite decompiler with configurable naming and output options.',
         websiteUrl: 'https://composite.mspaint.cc/'
     },

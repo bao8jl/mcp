@@ -203,7 +203,7 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "composite",
     label: "Composite",
-    description: "Composite hosted decompiler by mspaint with an optional API key.",
+    description: "Composite hosted decompiler by upio with an optional API key.",
     local: false,
     requiresApiKey: false,
     bodyFormat: "composite",
