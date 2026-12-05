@@ -14,6 +14,7 @@ import {
   skillAgentForHarness,
 } from "../src/shared/skill-install.mjs";
 import { mcpServerEntry, mcpServersRecipeJson } from "../src/shared/mcp-recipe.mjs";
+import { stripAnsi, summarizeInstallFailure } from "../src/shared/install-failure.mjs";
 
 const execFileAsync = promisify(execFile);
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,7 @@ const port = parsePort(readArg("--port") || "18766");
 const shouldOpen = !process.argv.includes("--no-open");
 const previewMode = process.argv.includes("--preview");
 const dryRun = process.env.ROBLOX_MCP_WEB_DRY_RUN === "1";
+
 const installToken = crypto.randomBytes(32).toString("base64url");
 const installTokenHeader = "x-roblox-mcp-installer-token";
 const maxRequestBytes = 64 * 1024;
@@ -134,10 +136,13 @@ const server = http.createServer(async (request, response) => {
         finishedAt: null,
       };
       runInstallJob(installRequest).catch((error) => {
+        const rawOutput = error?.output || (error instanceof Error ? error.message : String(error || ""));
+        const failure = summarizeInstallFailure(rawOutput);
         installState = {
           ...installState,
           status: "error",
-          message: error instanceof Error ? error.message : "Installation failed.",
+          message: failure.message,
+          failure,
           finishedAt: new Date().toISOString(),
         };
       });
@@ -219,6 +224,7 @@ async function runInstallJob(request) {
   if (dryRun) installerArgs.push("--dry-run");
 
   appendInstallDetails(`$ ${[process.execPath, ...installerArgs].map((arg) => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(" ")}`);
+
   await runProcess(process.execPath, installerArgs, {
     cwd: repoRoot,
     onOutput: appendInstallDetails,
@@ -276,6 +282,7 @@ async function runInstallJob(request) {
   };
   scheduleInstallerShutdown();
 }
+
 
 function updateInstallState(step, message) {
   installState = { ...installState, step, message };
@@ -493,8 +500,10 @@ async function runProcess(command, args, options = {}) {
         resolve([stdout, stderr].filter(Boolean).join("\n"));
         return;
       }
-      const details = stripAnsi([stderr, stdout].filter(Boolean).join("\n")).trim();
-      reject(new Error(details || `${command} exited with code ${code}.`));
+      const output = stripAnsi([stderr, stdout].filter(Boolean).join("\n")).trim();
+      const error = new Error(`${path.basename(command)} exited with code ${code}.`);
+      error.output = output || error.message;
+      reject(error);
     });
   });
 }
@@ -585,9 +594,6 @@ function parsePort(value) {
   return parsed;
 }
 
-function stripAnsi(value) {
-  return String(value || "").replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
-}
 
 class HttpError extends Error {
   constructor(status, message) {

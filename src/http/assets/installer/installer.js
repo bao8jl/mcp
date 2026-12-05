@@ -92,6 +92,10 @@
     installStatusIcon: document.getElementById("installStatusIcon"),
     installStatusTitle: document.getElementById("installStatusTitle"),
     installStatusMessage: document.getElementById("installStatusMessage"),
+    installStatusHint: document.getElementById("installStatusHint"),
+    installError: document.getElementById("installError"),
+    installErrorLines: document.getElementById("installErrorLines"),
+    copyInstallLog: document.getElementById("copyInstallLog"),
     installConsole: document.getElementById("installConsole"),
     closeInstallDialog: document.getElementById("closeInstallDialog"),
     doneInstallDialog: document.getElementById("doneInstallDialog"),
@@ -218,6 +222,7 @@
     if (event.target === elements.manualInstallDialog) closeManualInstallDialog();
   });
   elements.copyManualInstallButton.addEventListener("click", () => copyManualRecipe());
+  elements.copyInstallLog.addEventListener("click", () => copyInstallLog());
   elements.manualRestartButton.addEventListener("click", () => chooseRestartMode("manual"));
   elements.automaticRestartButton.addEventListener("click", () => chooseRestartMode("automatic"));
 
@@ -495,6 +500,28 @@
         elements.copyManualInstallButton.textContent = "Copy";
       }, 1200);
     }
+  }
+
+  async function copyInstallLog() {
+    const status = state.installStatus || {};
+    const details = Array.isArray(status.details) ? status.details : [];
+    const errorLines = status.failure?.errorLines || [];
+    const text = [
+      status.message,
+      status.failure?.hint,
+      errorLines.length ? `\nError:\n${errorLines.join("\n")}` : "",
+      details.length ? `\nCommand output:\n${details.join("\n")}` : "",
+    ].filter(Boolean).join("\n");
+    const button = elements.copyInstallLog;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    window.setTimeout(() => {
+      button.textContent = "Copy log";
+    }, 1200);
   }
 
   function openServiceDialog() {
@@ -783,6 +810,16 @@
     elements.installStatusMessage.textContent = complete
       ? status.message || "Check the terminal for more details."
       : "Keep this page open while Roblox MCP is configured.";
+    const hint = failed ? status.failure?.hint || "" : "";
+    elements.installStatusHint.textContent = hint;
+    elements.installStatusHint.hidden = !hint;
+    const errorLines = failed && Array.isArray(status.failure?.errorLines)
+      ? status.failure.errorLines
+      : [];
+    // Avoid repeating the message when it already is the raw error text.
+    const showErrorLines = errorLines.length > 0 && errorLines.join("\n") !== status.message;
+    elements.installErrorLines.textContent = showErrorLines ? errorLines.join("\n") : "";
+    elements.installError.hidden = !showErrorLines;
     elements.installStatusIcon.className = `install-status-icon${failed ? " is-error" : ""}`;
     elements.installStatusIcon.replaceChildren();
     if (!complete) {
