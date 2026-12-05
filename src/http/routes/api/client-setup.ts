@@ -19,6 +19,7 @@ import {
   isTailscaleIpv4,
 } from "../../../shared/local-addresses.mjs";
 import { mcpServerEntry, mcpServersRecipeJson } from "../../../shared/mcp-recipe.mjs";
+import { harnessReloadMessage } from "../../../shared/zed-settings.mjs";
 import { readJsonBody } from "../../body.js";
 
 const COMMAND_TIMEOUT_MS = 30000;
@@ -346,7 +347,7 @@ async function performHarnessInstall(harnessIds: string[]): Promise<HarnessInsta
   const succeeded = harnessResults.filter((item) => item.ok);
   const failed = harnessResults.filter((item) => !item.ok);
   const restartMessage = succeeded.length
-    ? `Restart ${succeeded.map((item) => item.name).join(", ")} to load the MCP server.`
+    ? harnessReloadMessage(succeeded)
     : null;
   return {
     ok: failed.length === 0,

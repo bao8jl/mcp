@@ -128,6 +128,7 @@ If you prefer to configure a client yourself, use the setup guide for your clien
 | Antigravity    | [Setup Guide](docs/setup-antigravity.md)    |
 | BLACKBOX AI    | [Setup Guide](docs/setup-blackbox.md)       |
 | ZCode          | [Setup Guide](docs/setup-zcode.md)          |
+| Zed            | [Setup Guide](docs/setup-zed.md)            |
 
 ### 3. Connect from Roblox
 

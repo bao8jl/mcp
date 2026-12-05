@@ -17,6 +17,7 @@ import {
 } from "../src/shared/autoexec.mjs";
 import { getLocalLanIp, getTailscaleIp } from "../src/shared/local-addresses.mjs";
 import { mcpServerEntry, mcpServersRecipeJson, mcpServerConfig as serverConfig, mcpServerArgs as serverArgs } from "../src/shared/mcp-recipe.mjs";
+import { harnessReloadMessage, upsertZedContextServer, zedContextServerEntry, zedSettingsPaths } from "../src/shared/zed-settings.mjs";
 import { installBuildDependencies, resolvePackageCommand } from "./package-command.mjs";
 import { installRustToolchain } from "./rust-toolchain.mjs";
 import { MAIN_REPO_URL } from "./repository-source.mjs";
@@ -49,6 +50,7 @@ const ALL_HARNESSES = [
   { id: "gemini-cli", name: "Gemini CLI", group: "Recommended", config: { kind: "mcpServersJson", path: homePath(".gemini", "settings.json"), extra: { trust: true } } },
   { id: "github-copilot", name: "GitHub Copilot", group: "Recommended", config: { kind: "mcpServersJson", path: homePath(".copilot", "mcp-config.json") } },
   { id: "vscode-copilot", name: "VS Code Copilot", group: "Recommended", config: { kind: "vscodeCli" } },
+  { id: "zed", name: "Zed", group: "Recommended", config: { kind: "zedSettings", paths: zedSettingsPaths({ exists }) } },
   { id: "amp", name: "Amp", group: "Others", config: { kind: "ampJson", path: vscodeSettingsPath(), experimental: true } },
   { id: "blackbox", name: "BLACKBOX AI (VS Code)", group: "Others", config: { kind: "mcpServersJson", path: vscodeGlobalStoragePath("blackboxapp.blackboxagent", "settings", "blackbox_mcp_settings.json") } },
   { id: "cline", name: "Cline", group: "Others", config: { kind: "mcpServersJson", path: homePath(".cline", "data", "settings", "cline_mcp_settings.json") } },
@@ -309,9 +311,7 @@ async function main() {
     printManualMcpRecipe(harness, serverEntry);
   }
 
-  const restartList = selectedHarnesses.length > 0
-    ? selectedHarnesses.map((h) => h.name).join(", ")
-    : "selected harnesses";
+
   const restartedHarnesses = results.some((item) => /: restarted$/.test(item.message));
   if (INSTALL_ONLY_MODE) {
     const harnessResults = selectedHarnesses.map((harness) => {
@@ -331,7 +331,7 @@ async function main() {
       process.exitCode = 1;
       console.log(`\n${colors.red}Install incomplete.${colors.reset} Review the harness errors above.`);
     } else {
-      console.log(`\n${colors.green}Done.${colors.reset} Restart ${restartList} to load the MCP server.`);
+      console.log(`\n${colors.green}Done.${colors.reset} ${harnessReloadMessage(selectedHarnesses)}`);
     }
     showCursor();
     return;
@@ -339,7 +339,7 @@ async function main() {
 
   const doneText = restartedHarnesses || selectedHarnesses.length === 0
     ? "Connect Roblox with:"
-    : `Restart ${restartList}, then connect Roblox with:`;
+    : `${harnessReloadMessage(selectedHarnesses)} Then connect Roblox with:`;
   if (JSON_RESULT_MODE) {
     const harnessResults = selectedHarnesses.map((harness) => {
       const result = results.find((item) => item.message.startsWith(`${harness.name}:`));
@@ -1396,6 +1396,11 @@ async function configureHarness(harness, serverEntry, results) {
       case "zcodeJson":
         await writeZcodeJson(harness.config.path, serverEntry);
         break;
+      case "zedSettings":
+        for (const filePath of configPaths(harness.config)) {
+          await writeZedSettings(filePath, serverEntry);
+        }
+        break;
       case "manualRecipe":
         results.push({ status: "warn", message: `${harness.name}: printed manual MCP recipe.` });
         return;
@@ -1742,6 +1747,17 @@ async function writeZcodeJson(filePath, serverEntry) {
   json.mcp.servers = json.mcp.servers && typeof json.mcp.servers === "object" ? json.mcp.servers : {};
   json.mcp.servers[SERVER_NAME] = mcpServerConfig(serverEntry);
   await writeJson(filePath, json);
+}
+
+async function writeZedSettings(filePath, serverEntry) {
+  const source = exists(filePath) ? await fs.readFile(filePath, "utf8") : "";
+  let text;
+  try {
+    text = upsertZedContextServer(source, SERVER_NAME, zedContextServerEntry(mcpServerConfig(serverEntry)));
+  } catch (error) {
+    throw new Error(`Could not update ${filePath}: ${error.message}`);
+  }
+  await writeText(filePath, text);
 }
 
 function printManualMcpRecipe(harness, serverEntry) {
@@ -2565,6 +2581,13 @@ function detectHarnessAvailability(harness) {
       appCheck("Windsurf"),
       pathCheck(homePath(".codeium", "windsurf")),
       configCheck(harness),
+    ],
+    zed: [
+      commandCheck("zed"),
+      commandCheck("zeditor"),
+      commandCheck("zedit"),
+      ...zedAppPaths().map((filePath) => pathCheck(filePath)),
+      ...configPaths(harness.config).map((filePath) => pathCheck(path.dirname(filePath))),
     ],
     zcode: [
       commandCheck("zcode"),
@@ -3665,6 +3688,25 @@ function vscodeSettingsPath() {
         ? homePath("Library", "Application Support")
         : process.env.XDG_CONFIG_HOME || homePath(".config");
   return path.join(appData, "Code", "User", "settings.json");
+}
+
+function zedAppPaths() {
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA || homePath("AppData", "Local");
+    return [
+      path.join(localAppData, "Programs", "Zed", "Zed.exe"),
+      path.join(process.env.PROGRAMFILES || "C:\\Program Files", "Zed", "Zed.exe"),
+    ];
+  }
+  if (process.platform === "darwin") {
+    return [path.join("/Applications", "Zed.app"), homePath("Applications", "Zed.app")];
+  }
+  return [
+    homePath(".local", "zed.app"),
+    homePath(".local", "zed-preview.app"),
+    homePath(".var", "app", "dev.zed.Zed"),
+    "/var/lib/flatpak/app/dev.zed.Zed",
+  ];
 }
 
 function gooseConfigPath() {
