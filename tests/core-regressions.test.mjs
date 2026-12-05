@@ -1039,7 +1039,7 @@ test("Composite posts base64 bytecode with options as query parameters and reads
       oracle: { enabled: false },
       konstant: { enabled: false },
       fission: { enabled: false },
-      composite: { enabled: true, apiKey: "secret", options: { infer: "full", functionComments: true, telemetry: false } },
+      composite: { enabled: true, apiKey: "secret", options: { infer: "full", functionComments: true, inferConst: true, backend: "luau", telemetry: false } },
       custom: { enabled: false },
     },
     runtime: { adaptiveFallback: false },
@@ -1053,9 +1053,16 @@ test("Composite posts base64 bytecode with options as query parameters and reads
   assert.equal(url.searchParams.get("encoding"), "base64");
   assert.equal(url.searchParams.get("infer"), "full");
   assert.equal(url.searchParams.get("functionComments"), "true");
+  assert.equal(url.searchParams.get("inferConst"), "true");
+  assert.equal(url.searchParams.get("backend"), "luau");
   assert.equal(url.searchParams.get("telemetry"), "false");
   assert.equal(receivedInit.body, bytecodeBase64);
   assert.equal(receivedInit.headers.Authorization, "Bearer secret");
+
+  const labelled = "--[[\n\tDecompiled with Composite\n\tLuau bytecode version 11, 1 functions\n]]\n\nreturn 1\n";
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ ok: true, input: "bytecode", source: labelled }), { status: 200 }));
+  const relabelled = await decompileBytecode(settings, { bytecodeBase64 });
+  assert.equal(relabelled.source, labelled);
 
   t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ ok: false, error: "body is not valid base64" }), { status: 400 }));
   const failed = await decompileBytecode(settings, { bytecodeBase64 });

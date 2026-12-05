@@ -229,10 +229,14 @@ const COMPOSITE_DEFAULT_OPTIONS = {
     decompileTime: false,
     functionComments: false,
     conditionalBindings: false,
+    inferConst: false,
     recoverInlinedCalls: 'all',
     telemetry: true
 };
 const COMPOSITE_OPTION_GROUPS = [
+    { title: 'Engine', options: [
+        { key: 'backend', label: 'Backend', type: 'select', optional: true, choices: [['rust', 'Rust (faster)'], ['luau', 'Luau']], desc: 'The Luau decompiler or its native Rust port, which aims for the same output. Server default uses Rust when the server has it.' }
+    ] },
     { title: 'Naming and types', options: [
         { key: 'variableNameStyle', label: 'Variable names', type: 'select', choices: [['preserve', 'Preserve'], ['camelCase', 'camelCase'], ['PascalCase', 'PascalCase'], ['snake_case', 'snake_case'], ['SCREAMING_SNAKE_CASE', 'SCREAMING_SNAKE_CASE']], desc: 'Spelling for invented local names.' },
         { key: 'infer', label: 'Inference', type: 'select', choices: [['off', 'Off'], ['basic', 'Basic'], ['full', 'Full']], desc: 'How much to guess names and types.' }
@@ -241,6 +245,7 @@ const COMPOSITE_OPTION_GROUPS = [
         { key: 'decompileTime', label: 'Decompile time', desc: 'Adds the time taken to the header comment.' },
         { key: 'functionComments', label: 'Function comments', desc: 'Name, line and upvalues above each function.' },
         { key: 'conditionalBindings', label: 'Conditional bindings', desc: 'Prints if local and while local (Luau 0.746+).' },
+        { key: 'inferConst', label: 'Const locals', desc: 'Declares locals that are never reassigned with const (needs a Luau version with const).' },
         { key: 'recoverInlinedCalls', label: 'Inlined calls', type: 'select', choices: [['all', 'All'], ['pure', 'Only pure']], desc: 'Only pure folds back inlined helpers without side effects.' }
     ] },
     { title: 'Privacy', options: [

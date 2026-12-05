@@ -162,6 +162,7 @@ export const COMPOSITE_DEFAULT_OPTIONS: Record<string, unknown> = {
   decompileTime: false,
   functionComments: false,
   conditionalBindings: false,
+  inferConst: false,
   recoverInlinedCalls: "all",
   telemetry: true,
 };

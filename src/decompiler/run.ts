@@ -1094,7 +1094,9 @@ export async function decompileBytecode(
       return {
         ok: true,
         providerId: id,
-        source: `-- Decompiled with ${displayName}\n${result.result}`,
+        source: result.result.slice(0, 200).includes(`Decompiled with ${displayName}`)
+          ? result.result
+          : `-- Decompiled with ${displayName}\n${result.result}`,
         attempts,
         attemptedProviders,
       };
