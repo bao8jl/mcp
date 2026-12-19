@@ -3813,16 +3813,17 @@ function decompilerVersionInfo(id, provider) {
     const state = decompilerSetupState[id] || {};
     if (!state.installed || !state.version) return null;
     const outdated = Boolean(state.latestVersion && state.latestVersion !== state.version);
-    return { version: state.version, outdated, title: outdated ? `Update available: ${state.latestVersion}` : 'Up to date' };
+    return { version: state.version, outdated, latestVersion: state.latestVersion, title: outdated ? `Update available: ${state.latestVersion}` : 'Up to date' };
 }
 
 function decompilerRowVersionHtml(id, provider) {
     const info = decompilerVersionInfo(id, provider);
-    return `<span class="decompiler-provider-version" title="${escapeHtml(info?.title || '')}" ${info ? '' : 'hidden'}>${escapeHtml(info?.version || '')}</span>`;
+    const update = info?.outdated ? `<span class="decompiler-provider-update">Update available: ${escapeHtml(info.latestVersion)}</span>` : '';
+    return `<span class="decompiler-provider-version-wrap"><span class="decompiler-provider-version" title="${escapeHtml(info?.title || '')}" ${info ? '' : 'hidden'}>${escapeHtml(info?.version || '')}</span>${update}</span>`;
 }
 
 function renderDecompilerRowVersion(id) {
-    const row = $('settingsDecompilerList')?.querySelector(`.decompiler-provider-row[data-provider-id="${CSS.escape(id)}"] .decompiler-provider-version`);
+    const row = $('settingsDecompilerList')?.querySelector(`.decompiler-provider-row[data-provider-id="${CSS.escape(id)}"] .decompiler-provider-version-wrap`);
     if (row) row.outerHTML = decompilerRowVersionHtml(id, ensureDecompilerProvider(id));
 }
 
