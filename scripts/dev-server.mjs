@@ -177,6 +177,11 @@ const MOCK_PROVIDER_TIMEOUTS_MS = {
   konstant: 10000,
   fission: 35000,
   tovek: 15000,
+  aster: 15000,
+  unlu: 15000,
+  unreadable: 15000,
+  lunaux: 15000,
+  luarust: 15000,
 };
 const MOCK_DECOMPILER_RUNTIME = {
   adaptiveFallback: true,
@@ -190,7 +195,7 @@ const MOCK_DECOMPILER_RUNTIME = {
   providerTimeoutsMs: MOCK_PROVIDER_TIMEOUTS_MS,
 };
 let mockDecompilerSettings = {
-  providerOrder: ["builtin", "luaexpert", "luacid", "composite", "fission", "tovek", "shiny", "oracle", "konstant"],
+  providerOrder: ["builtin", "luaexpert", "luacid", "composite", "fission", "tovek", "shiny", "oracle", "konstant", "aster", "unlu", "unreadable", "lunaux", "luarust"],
   providers: {
     builtin: {
       enabled: true,
@@ -272,6 +277,13 @@ let mockDecompilerSettings = {
       apiKeySet: false,
       apiKeyMasked: "",
     },
+    ...Object.fromEntries([
+      ["aster", "https://decompiler.64.wtf/api/decompile"],
+      ["unlu", "https://unlu.ac/decompile"],
+      ["unreadable", "https://api.unreadable.gg/v1/decompile"],
+      ["lunaux", "https://lunaux-decompiler.dev/api/decompile"],
+      ["luarust", "https://luasourcerecovery.online/api/v1/decompile"],
+    ].map(([id, endpoint]) => [id, { enabled: id === "aster", endpoint, version: null, options: {}, apiKeySet: false, apiKeyMasked: "" }])),
   },
   providerInfo: [
     { id: "builtin", label: "Built-in", local: true, requiresApiKey: false },
@@ -283,6 +295,11 @@ let mockDecompilerSettings = {
     { id: "konstant", label: "Konstant", local: false, requiresApiKey: false },
     { id: "fission", label: "Fission", local: true, requiresApiKey: false },
     { id: "tovek", label: "Tovek", local: true, requiresApiKey: false },
+    { id: "aster", label: "Aster", local: false, requiresApiKey: false },
+    { id: "unlu", label: "unlu", local: false, requiresApiKey: false },
+    { id: "unreadable", label: "unreadable.gg", local: false, requiresApiKey: false },
+    { id: "lunaux", label: "LunaUX", local: false, requiresApiKey: false },
+    { id: "luarust", label: "LuaRust", local: false, requiresApiKey: true },
   ],
   runtime: MOCK_DECOMPILER_RUNTIME,
 };

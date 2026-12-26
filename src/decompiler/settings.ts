@@ -14,6 +14,11 @@ export const DECOMPILER_PROVIDER_IDS = [
   "konstant",
   "fission",
   "tovek",
+  "aster",
+  "unlu",
+  "unreadable",
+  "lunaux",
+  "luarust",
   "custom",
 ] as const;
 
@@ -36,6 +41,8 @@ export interface DecompilerProviderInfo {
     | "composite"
     | "oracle-json"
     | "fission-json"
+
+    | "json-bytecode"
     | "configurable";
 }
 
@@ -179,7 +186,7 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "luaexpert",
     label: "lua.expert",
-    description: "Remote lua.expert decompiler.",
+    description: "Hosted lua.expert decompiler by roll4ut and thegardener229.",
     local: false,
     requiresApiKey: false,
     bodyFormat: "json-script",
@@ -187,7 +194,7 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "shiny",
     label: "Shiny",
-    description: "Shiny decompiler using either a local server or the hosted Medal Server endpoint.",
+    description: "Medal fork by ActualMasterOogway, using a local server or the hosted Medal Server endpoint.",
     local: false,
     requiresApiKey: false,
     bodyFormat: "plain-base64",
@@ -195,7 +202,7 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "luacid",
     label: "Luacid",
-    description: "Luacid HTTP or WebSocket decompiler with optional paid API key.",
+    description: "Luacid by wxjspx over HTTP or WebSocket, with an optional paid API key.",
     local: false,
     requiresApiKey: false,
     bodyFormat: "luacid",
@@ -227,7 +234,7 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "fission",
     label: "Fission",
-    description: "Local Fission.Server HTTP API (POST /decompile).",
+    description: "Fission by Dottik, running as a local Fission.Server (POST /decompile).",
     local: true,
     requiresApiKey: false,
     bodyFormat: "fission-json",
@@ -235,10 +242,50 @@ export const DECOMPILER_PROVIDER_INFO: DecompilerProviderInfo[] = [
   {
     id: "tovek",
     label: "Tovek",
-    description: "Local Tovek Luau decompiler using POST /decompile.",
+    description: "Medal fork by Kiet1308, running as a local server (POST /decompile).",
     local: true,
     requiresApiKey: false,
     bodyFormat: "plain-base64",
+  },
+  {
+    id: "aster",
+    label: "Aster",
+    description: "Hosted Aster decompiler by 3itx. Free, 30 requests per minute.",
+    local: false,
+    requiresApiKey: false,
+    bodyFormat: "json-bytecode",
+  },
+  {
+    id: "unlu",
+    label: "unlu",
+    description: "Hosted unlu decompiler by DrewBokman with an optional API key.",
+    local: false,
+    requiresApiKey: false,
+    bodyFormat: "plain-base64",
+  },
+  {
+    id: "unreadable",
+    label: "unreadable.gg",
+    description: "Hosted unreadable.gg decompiler by .ch0nky with an optional API key.",
+    local: false,
+    requiresApiKey: false,
+    bodyFormat: "json-bytecode",
+  },
+  {
+    id: "lunaux",
+    label: "LunaUX",
+    description: "Hosted LunaUX decompiler by boydev-1444.",
+    local: false,
+    requiresApiKey: false,
+    bodyFormat: "json-bytecode",
+  },
+  {
+    id: "luarust",
+    label: "LuaRust",
+    description: "Hosted LuaRust decompiler by awakenkn. Requires an API key.",
+    local: false,
+    requiresApiKey: true,
+    bodyFormat: "json-script",
   },
   {
     id: "custom",
@@ -314,6 +361,41 @@ const DEFAULT_PROVIDERS: Record<BuiltInDecompilerProviderId, DecompilerProviderS
     version: null,
     options: { ...TOVEK_DEFAULT_OPTIONS },
   },
+  aster: {
+    enabled: false,
+    endpoint: "https://decompiler.64.wtf/api/decompile",
+    apiKey: "",
+    version: null,
+    options: {},
+  },
+  unlu: {
+    enabled: false,
+    endpoint: "https://unlu.ac/decompile",
+    apiKey: "",
+    version: null,
+    options: {},
+  },
+  unreadable: {
+    enabled: false,
+    endpoint: "https://api.unreadable.gg/v1/decompile",
+    apiKey: "",
+    version: null,
+    options: {},
+  },
+  lunaux: {
+    enabled: false,
+    endpoint: "https://lunaux-decompiler.dev/api/decompile",
+    apiKey: "",
+    version: null,
+    options: {},
+  },
+  luarust: {
+    enabled: false,
+    endpoint: "https://luasourcerecovery.online/api/v1/decompile",
+    apiKey: "",
+    version: null,
+    options: {},
+  },
   custom: {
     enabled: false,
     endpoint: "",
@@ -342,6 +424,11 @@ export const DEFAULT_PROVIDER_TIMEOUTS_MS: Record<string, number> = {
   konstant: 10000,
   fission: 35000,
   tovek: 15000,
+  aster: 15000,
+  unlu: 15000,
+  unreadable: 15000,
+  lunaux: 15000,
+  luarust: 15000,
   custom: 10000,
 };
 
@@ -358,7 +445,7 @@ export const DEFAULT_DECOMPILER_RUNTIME_SETTINGS: DecompilerRuntimeSettings = {
 };
 
 export const DEFAULT_DECOMPILER_SETTINGS: DecompilerSettings = {
-  providerOrder: ["builtin", "luaexpert", "luacid", "composite", "fission", "tovek", "shiny", "oracle", "konstant", "custom"],
+  providerOrder: ["builtin", "luaexpert", "luacid", "composite", "fission", "tovek", "shiny", "oracle", "konstant", "aster", "unlu", "unreadable", "lunaux", "luarust", "custom"],
   providers: DEFAULT_PROVIDERS,
   runtime: DEFAULT_DECOMPILER_RUNTIME_SETTINGS,
 };
@@ -771,6 +858,9 @@ export function decompilerSettingsIssues(settings: DecompilerSettings): string[]
     if (id === "oracle" && !provider.apiKey) {
       issues.push(`${label}: Authorization required. Add an Oracle API key before this provider can run.`);
     }
+    if (id === "luarust" && !provider.apiKey) {
+      issues.push(`${label}: Authorization required. Add a LuaRust API key before this provider can run.`);
+    }
     if (id === "luacid" && provider.options.transport === "websocket" && !provider.apiKey) {
       issues.push(`${label}: A paid API key is required for WebSocket decompilation.`);
     }
@@ -888,6 +978,9 @@ export function toConnectorDecompilerSettings(settings: DecompilerSettings): Dec
   const connectorSettings = cloneSettings(settings);
   if (!connectorSettings.providers.oracle.apiKey) {
     connectorSettings.providers.oracle.enabled = false;
+  }
+  if (!connectorSettings.providers.luarust.apiKey) {
+    connectorSettings.providers.luarust.enabled = false;
   }
   if (
     connectorSettings.providers.luacid.options.transport === "websocket" &&

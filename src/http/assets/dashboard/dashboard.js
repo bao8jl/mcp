@@ -277,6 +277,124 @@ const ORACLE_OPTION_GROUPS = [
         { key: 'upvalueComment', label: 'Upvalue comments', type: 'tristate' }
     ] }
 ];
+const ASTER_OPTION_GROUPS = [
+    { title: 'Input', options: [
+        { key: 'encoding', label: 'Bytecode encoding', type: 'select', default: 'auto', choices: [['auto', 'Detect'], ['standard', 'Standard'], ['roblox', 'Roblox']], desc: 'How opcodes are stored.' }
+    ] },
+    { title: 'Names, types and comments', options: [
+        { key: 'inferNames', label: 'Infer names', default: true, desc: 'Gives unnamed variables readable names from how they are used.' },
+        { key: 'debugNames', label: 'Debug names', default: true, desc: 'Uses the original variable names when the bytecode has them.' },
+        { key: 'annotateTypes', label: 'Annotate types', default: true, desc: 'Prints the types recorded in the bytecode.' },
+        { key: 'inferTypes', label: 'Infer types', default: true, desc: 'Also prints types the code proves. Needs Annotate types.' },
+        { key: 'guessTypes', label: 'Guess types', default: false, desc: 'Also prints guessed types, which can be wrong.' },
+        { key: 'describeCaptures', label: 'Upvalue comments', default: true, desc: 'Adds -- upvalues: name (copy) comments to closures.' },
+        { key: 'sourceLines', label: 'Line numbers', type: 'select', default: 'FUNCTION', choices: [['NONE', 'None'], ['FUNCTION', 'Per function'], ['INSTRUCTION', 'Per instruction']] },
+        { key: 'separateStatements', label: 'Blank lines between functions', default: true },
+        { key: 'constLocals', label: 'Const locals', default: false, desc: 'Writes const for locals that never change. Newer Luau only.' },
+        { key: 'lowerContinue', label: 'Avoid continue', default: false, desc: 'Avoids the continue keyword.' }
+    ] },
+    { title: 'Code style', options: [
+        { key: 'preferIfValues', label: 'If expressions', default: true, desc: 'x = if a then b else c where it fits.' },
+        { key: 'recoverInterpolation', label: 'Interpolated strings', default: true, desc: 'Backtick strings instead of string.format calls.' },
+        { key: 'shortenAssignments', label: 'Compound assignments', default: true, desc: 'x += 1 instead of x = x + 1.' },
+        { key: 'methodDeclarations', label: 'Method declarations', default: true, desc: 'function Class:method() declarations.' },
+        { key: 'omitUnitStep', label: 'Omit loop step of 1', default: true },
+        { key: 'idiomaticIterators', label: 'Idiomatic iterators', default: true, desc: 'for k, v in t loops.' },
+        { key: 'recoverMathIdioms', label: 'Math idioms', default: true, desc: 'math.clamp, math.min, math.max and math.abs where equivalent.' },
+        { key: 'mergeGuardChains', label: 'Merge guard chains', default: true, desc: 'Joins split conditions with and or or.' },
+        { key: 'rerollLoops', label: 'Re-roll loops', default: true, desc: 'Folds unrolled loops back into a loop.' },
+        { key: 'compactWholeNumbers', label: 'Compact whole numbers', default: true, desc: '1 instead of 1.0.' },
+        { key: 'literalUtf8', label: 'Literal UTF-8', default: true, desc: 'Prints UTF-8 characters instead of escapes.' },
+        { key: 'vector3Constants', label: 'Vector3 constants', type: 'tristate', desc: 'Vector3.new(...) for vector constants. Server default turns it on for Roblox bytecode.' }
+    ] },
+    { title: 'Advanced', options: [
+        { key: 'pruneUnreachable', label: 'Remove unreachable code', default: true },
+        { key: 'foldConstantBranches', label: 'Fold constant branches', default: true },
+        { key: 'simplifyConditions', label: 'Simplify conditions', default: true, desc: 'Drops tests whose branches do the same thing.' },
+        { key: 'mergeTemporaries', label: 'Merge temporaries', default: true, desc: 'Turns registers into named locals. Off is much harder to read.' },
+        { key: 'assumeNoNaN', label: 'Assume no NaN', default: false, desc: 'Splits more variables apart. The result can differ for NaN.' },
+        { key: 'explicitEnvironment', label: 'Explicit environment', default: false, desc: 'Routes globals through an environment table.' },
+        { key: 'closureIdentity', label: 'Closure identity', default: false, desc: 'Keeps closures made in loops distinct.' },
+        { key: 'refuseUndefined', label: 'Refuse undefined bytecode', default: true },
+        { key: 'refuseAmbiguous', label: 'Refuse ambiguous bytecode', default: true, desc: 'Refuses bytecode altered to mean different things on different hosts.' },
+        { key: 'sandboxedHost', label: 'Sandboxed host', default: true, desc: 'Reads altered bytecode the way Roblox would run it.' },
+        { key: 'flowStyle', label: 'Flow style', type: 'select', default: 'STRUCTURED', choices: [['STRUCTURED', 'Structured'], ['DISPATCH', 'Dispatch loop']] },
+        { key: 'temporaryBudget', label: 'Temporary budget', type: 'number', default: 190, min: 16, max: 255 },
+        { key: 'scopeBudget', label: 'Scope budget', type: 'number', default: 170, min: 16, max: 255 }
+    ] }
+];
+const UNLU_OPTION_GROUPS = [
+    { title: 'Preset', options: [
+        { key: 'style', label: 'Style', type: 'select', default: 'default', choices: [['default', 'Default'], ['roblox', 'Roblox'], ['stylua', 'StyLua'], ['compact', 'Compact']], desc: 'A set of the formatting settings below. Settings you change still apply.' },
+        { key: 'mode', label: 'Mode', type: 'select', default: 'smart', choices: [['smart', 'Smart'], ['types', 'Smart with types'], ['raw', 'Raw']], desc: 'Raw stays close to the bytecode.' },
+        { key: 'encoding', label: 'Bytecode encoding', type: 'select', default: 'auto', choices: [['auto', 'Detect'], ['plain', 'Plain'], ['roblox', 'Roblox']] }
+    ] },
+    { title: 'Content', options: [
+        { key: 'types', label: 'Types', default: false, desc: 'Writes types where the code leaves no doubt.' },
+        { key: 'docs', label: 'Function docs', default: false, desc: 'A comment above each function that says what it does.' },
+        { key: 'lines', label: 'Line numbers', default: false, desc: 'A comment on each function with the line it starts on.' },
+        { key: 'upvalues', label: 'Upvalue comments', default: false, desc: 'Lists the outer variables each function uses.' },
+        { key: 'split', label: 'Split variables', default: false, desc: 'A variable of its own for each new value.' },
+        { key: 'header', label: 'Header comment', default: true }
+    ] },
+    { title: 'Formatting', options: [
+        { key: 'indent', label: 'Indent', type: 'select', optional: true, choices: [['tab', 'Tabs'], ['2', '2 spaces'], ['4', '4 spaces'], ['8', '8 spaces']] },
+        { key: 'width', label: 'Line width', type: 'number', min: 40, max: 400, desc: 'How long a line may get before a table goes over several.' },
+        { key: 'quotes', label: 'Quotes', type: 'select', optional: true, choices: [['double', 'Double'], ['single', 'Single']] },
+        { key: 'choices', label: 'Value choices', type: 'select', optional: true, choices: [['auto', 'Auto'], ['if', 'If expressions'], ['and-or', 'and or']] },
+        { key: 'guards', label: 'Guards', type: 'select', optional: true, choices: [['auto', 'Auto'], ['always', 'Always'], ['never', 'Never']] },
+        { key: 'spacing', label: 'Blank lines between steps', type: 'tristate' },
+        { key: 'commas', label: 'Trailing commas', type: 'tristate', desc: 'A comma after the last item of a long table.' }
+    ] }
+];
+const UNREADABLE_OPTION_GROUPS = [
+    { title: 'Preset', options: [
+        { key: 'preset', label: 'Preset', type: 'select', default: 'balanced', choices: [['balanced', 'Balanced'], ['raw', 'Raw']], desc: 'Balanced turns on names, line numbers, upvalue notes, inferred types and math constants. Settings below override it.' }
+    ] },
+    { title: 'Output', options: [
+        { key: 'modelNames', label: 'Model names', type: 'tristate', desc: 'Fills in lost variable names. The names are guesses.' },
+        { key: 'lineNotes', label: 'Function line numbers', type: 'tristate' },
+        { key: 'upvalueNotes', label: 'Upvalue notes', type: 'tristate' },
+        { key: 'inferredTypes', label: 'Inferred types', type: 'tristate', desc: 'Only when a function has no saved types.' },
+        { key: 'mathConstants', label: 'Math constants', type: 'tristate', desc: 'math.pi / 2 instead of 1.5707963267948966.' },
+        { key: 'constLocals', label: 'Const locals', type: 'tristate', desc: 'Output only runs on Luau 0.727 or newer.' },
+        { key: 'dropDeadCode', label: 'Drop dead code', type: 'tristate' },
+        { key: 'foldConstants', label: 'Fold constants', type: 'tristate', desc: '7 instead of math.max(4, 7).' },
+        { key: 'inlineCalls', label: 'Inline small calls', type: 'tristate' }
+    ] }
+];
+const LUNAUX_OPTION_GROUPS = [
+    { title: 'Rewrites', options: [
+        { key: 'transformCompoundAssignments', label: 'Compound assignments', default: true, desc: 'x += 1 instead of x = x + 1.' },
+        { key: 'virtualizeContinues', label: 'Continue', default: true, desc: 'Rebuilds the continue keyword instead of wrapping the loop body.' },
+        { key: 'stringInterpolation', label: 'Interpolated strings', default: true },
+        { key: 'useConst', label: 'Const locals', default: false },
+        { key: 'inlineTroughBlock', label: 'Inline across blocks', default: false }
+    ] },
+    { title: 'Layout', options: [
+        { key: 'collapseGuardClasuses', label: 'One-line guard clauses', default: true },
+        { key: 'inlineEmptyFunctions', label: 'One-line empty functions', default: true },
+        { key: 'expandWhileCondition', label: 'Expand while conditions', default: false, desc: 'Keeps the loop guard as a break inside the body.' },
+        { key: 'forNumericSugaring', label: 'Explicit for step', default: false },
+        { key: 'genericForSugaring', label: 'Explicit generic for slots', default: false }
+    ] },
+    { title: 'Comments and types', options: [
+        { key: 'showFunctionInfo', label: 'Function info', default: true, desc: 'Line and original name after each function header.' },
+        { key: 'upvalueComments', label: 'Upvalue comments', default: true },
+        { key: 'typeAnnotations', label: 'Type annotations', default: true },
+        { key: 'emitUtf', label: 'Literal UTF-8', default: true }
+    ] }
+];
+const LUARUST_OPTION_GROUPS = [
+    { title: 'Output', options: [
+        { key: 'names', label: 'Name variables', type: 'tristate', desc: 'Off writes v1, v2 and so on.' },
+        { key: 'case', label: 'Name case', type: 'select', optional: true, choices: [['camel', 'camelCase'], ['pascal', 'PascalCase'], ['snake', 'snake_case'], ['scream', 'SCREAMING_CASE']] },
+        { key: 'calls', label: 'Rebuild inlined calls', type: 'tristate' },
+        { key: 'upvalues', label: 'Upvalue comments', type: 'tristate' },
+        { key: 'lines', label: 'Line numbers', type: 'tristate' },
+        { key: 'rename', label: 'AI names', type: 'tristate', desc: 'Slower. Needs a paid plan.' }
+    ] }
+];
 const DEFAULT_DECOMPILER_RUNTIME = {
     adaptiveFallback: true,
     loadBalanceSlowProviders: true,
@@ -296,10 +414,16 @@ const DEFAULT_DECOMPILER_RUNTIME = {
         konstant: 10000,
         fission: 35000,
         tovek: 15000,
+        aster: 15000,
+        unlu: 15000,
+        unreadable: 15000,
+        lunaux: 15000,
+        luarust: 15000,
         custom: 10000
     }
 };
 
+const HOSTED_DECOMPILER_IDS = ['aster', 'unlu', 'unreadable', 'lunaux', 'luarust'];
 const decompilerProviderUi = {
     builtin: {
         label: 'Built-in decompiler',
@@ -308,34 +432,39 @@ const decompilerProviderUi = {
     },
     luaexpert: {
         label: 'lua.expert',
-        byline: 'lua.expert',
-        description: 'Remote JSON decompiler.'
+        byline: 'roll4ut and thegardener229',
+        description: 'Hosted lua.expert decompiler.',
+        icon: true
     },
     shiny: {
         label: 'Shiny',
         byline: 'local or hosted',
-        description: 'Use a local Shiny server or the hosted Medal Server endpoint.',
+        description: 'Medal fork by ActualMasterOogway. Use a local Shiny server or the hosted Medal Server endpoint.',
+        tile: ['#e8b400', '#111'],
         setupLabel: 'Download & setup Shiny',
         setupDescription: 'Downloads the latest Shiny release for this computer and starts the local server.'
     },
     luacid: {
         label: 'Luacid',
         byline: 'HTTP or WebSocket',
-        description: 'Luacid decompiler with keyless HTTP and paid WebSocket access.',
+        description: 'Luacid by wxjspx, with keyless HTTP and paid WebSocket access.',
         purchaseUrl: 'https://luacid.dev/#pricing',
-        keySystemUrl: 'https://luacid.dev/getkey'
+        keySystemUrl: 'https://luacid.dev/getkey',
+        icon: true
     },
     composite: {
         label: 'Composite',
         byline: 'upio',
         description: 'Hosted Composite decompiler with configurable naming and output options.',
-        websiteUrl: 'https://composite.mspaint.cc/'
+        websiteUrl: 'https://composite.mspaint.cc/',
+        icon: true
     },
     oracle: {
         label: 'Oracle',
         byline: 'API key required',
         description: 'Paid API decompiler with configurable options.',
-        purchaseUrl: 'https://discord.gg/T3HVAbzgCa'
+        purchaseUrl: 'https://discord.gg/T3HVAbzgCa',
+        icon: true
     },
     konstant: {
         label: 'Konstant',
@@ -346,15 +475,65 @@ const decompilerProviderUi = {
         label: 'Fission',
         byline: 'Dottik',
         description: 'Local Fission.Server HTTP API using POST /decompile.',
+        icon: true,
         setupLabel: 'Download & setup Fission',
         setupDescription: 'Downloads the latest Fission.Server release and starts the local /decompile endpoint.'
     },
     tovek: {
         label: 'Tovek',
         byline: 'Kiet1308',
-        description: 'Local Tovek Luau decompiler.',
+        description: 'Medal fork running as a local server.',
+        icon: true,
         setupLabel: 'Download & setup Tovek',
         setupDescription: 'Downloads the latest Tovek server for this computer. Port 3000 must be available.'
+    },
+    aster: {
+        label: 'Aster',
+        byline: '3itx',
+        description: 'Hosted Aster decompiler. Free, 30 requests per minute.',
+        websiteUrl: 'https://aster.64.wtf/',
+        docsUrl: 'https://aster.64.wtf/docs',
+        optionGroups: ASTER_OPTION_GROUPS,
+        icon: true
+    },
+    unlu: {
+        label: 'unlu',
+        byline: 'DrewBokman',
+        description: 'Hosted unlu decompiler. Free for 2,500 requests per day, more with a key.',
+        websiteUrl: 'https://unlu.ac/',
+        docsUrl: 'https://unlu.ac/docs',
+        optionGroups: UNLU_OPTION_GROUPS,
+        keyLabel: 'Optional',
+        icon: true
+    },
+    unreadable: {
+        label: 'unreadable.gg',
+        byline: '.ch0nky',
+        description: 'Hosted unreadable.gg decompiler. Free for 100 requests per day, more with a key.',
+        websiteUrl: 'https://unreadable.gg/',
+        docsUrl: 'https://unreadable.gg/docs/api',
+        optionGroups: UNREADABLE_OPTION_GROUPS,
+        keyLabel: 'Optional',
+        icon: true
+    },
+    lunaux: {
+        label: 'LunaUX',
+        byline: 'boydev-1444',
+        description: 'Hosted LunaUX decompiler.',
+        websiteUrl: 'https://lunaux-decompiler.dev/',
+        docsUrl: 'https://lunaux-decompiler.dev/documentation',
+        optionGroups: LUNAUX_OPTION_GROUPS,
+        icon: true
+    },
+    luarust: {
+        label: 'LuaRust',
+        byline: 'awakenkn',
+        description: 'Hosted LuaRust decompiler. Requires an API key, free tier available.',
+        websiteUrl: 'https://luasourcerecovery.online/',
+        docsUrl: 'https://luasourcerecovery.online/docs/',
+        optionGroups: LUARUST_OPTION_GROUPS,
+        keyLabel: 'Required',
+        icon: true
     },
     custom: {
         label: 'Custom provider',
@@ -487,6 +666,18 @@ function decompilerOptionGroupsHtml(groups, values, defaults, idPrefix) {
                         </div>
                     `;
                 }
+                if (option.type === 'number') {
+                    return `
+                        <div class="decompiler-option-row">
+                            <label class="decompiler-option-text" for="${escapeHtml(id)}">
+                                <span class="decompiler-option-label">${escapeHtml(option.label)} <code>${escapeHtml(option.key)}</code></span>
+                                ${descHtml}
+                            </label>
+                            ${resetBtn}
+                            <input class="decompiler-option-input" type="number" id="${escapeHtml(id)}" data-option-key="${escapeHtml(option.key)}" data-option-type="number" value="${escapeHtml(value == null ? '' : String(value))}" min="${option.min}" max="${option.max}" step="1" placeholder="Server default">
+                        </div>
+                    `;
+                }
                 return `
                     <label class="decompiler-option-row" for="${escapeHtml(id)}">
                         <span class="decompiler-option-text">
@@ -509,6 +700,7 @@ function decompilerOptionInputValue(input) {
     if (input.dataset.optionType === 'boolean') return input.checked;
     const raw = input.value.trim();
     if (input.dataset.optionType === 'tristate') return raw === '' ? undefined : raw === 'true';
+    if (input.dataset.optionType === 'number') return raw === '' ? undefined : Number(raw);
     return raw === '' ? undefined : raw;
 }
 
@@ -530,22 +722,45 @@ function decompilerExtraOptions(options, groups, ignored = []) {
     return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !known.has(key) && !ignored.includes(key)));
 }
 
-function decompilerExtraOptionsHtml(id, extras) {
-    const hasExtras = Object.keys(extras).length > 0;
+function decompilerOptionDefaults(groups) {
+    return Object.fromEntries(groups.flatMap((group) => group.options).filter((option) => option.default !== undefined).map((option) => [option.key, option.default]));
+}
+
+function decompilerExtraOptionRowHtml(key = '', value = '') {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
     return `
-        <details class="decompiler-option-extra" ${hasExtras ? 'open' : ''}>
-            <summary>Extra options JSON</summary>
-            <textarea id="${escapeHtml(id)}" rows="4" placeholder="{}">${hasExtras ? escapeHtml(formatSettingsJson(extras)) : ''}</textarea>
-        </details>
+        <div class="decompiler-extra-row">
+            <input type="text" data-extra-key value="${escapeHtml(key)}" placeholder="Name" spellcheck="false" autocomplete="off" aria-label="Option name">
+            <input type="text" data-extra-value value="${escapeHtml(text)}" placeholder="Value" spellcheck="false" autocomplete="off" aria-label="Option value">
+            <button class="decompiler-row-icon-btn" type="button" data-action="remove-extra-option" title="Remove option"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+    `;
+}
+
+function decompilerExtraOptionsHtml(id, extras) {
+    return `
+        <div class="decompiler-option-group decompiler-option-extra" id="${escapeHtml(id)}">
+            <div class="decompiler-option-group-title">Other options</div>
+            <div class="decompiler-option-desc">Options not listed above, sent as given. Values like true, 4 or "text" keep their type.</div>
+            <div data-extra-rows>${Object.entries(extras).map(([key, value]) => decompilerExtraOptionRowHtml(key, value)).join('')}</div>
+            <button class="decompiler-option-reset decompiler-extra-add" type="button" data-action="add-extra-option">Add option</button>
+        </div>
     `;
 }
 
 function readDecompilerExtraOptions(id) {
-    const raw = ($(id)?.value || '').trim();
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Extra options must be a JSON object');
-    return parsed;
+    const values = {};
+    $(id)?.querySelectorAll('.decompiler-extra-row').forEach((row) => {
+        const key = row.querySelector('[data-extra-key]').value.trim();
+        const raw = row.querySelector('[data-extra-value]').value.trim();
+        if (!key) return;
+        try {
+            values[key] = JSON.parse(raw);
+        } catch {
+            values[key] = raw;
+        }
+    });
+    return values;
 }
 
 function refreshDecompilerOptionResetState(input) {
@@ -2754,10 +2969,7 @@ async function loadSemanticSettings() {
     } catch(e) {}
 }
 
-function formatSettingsJson(value) {
-    const obj = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    return JSON.stringify(obj, null, 2);
-}
+
 
 async function loadDecompilerSettings() {
     try {
@@ -3041,6 +3253,9 @@ function decompilerProviderIssue(id, provider) {
     if (id === 'oracle' && !provider.apiKeySet && !provider.apiKey) {
         return 'Authorization required. Add an Oracle API key before this provider can run.';
     }
+    if (id === 'luarust' && !provider.apiKeySet && !provider.apiKey) {
+        return 'Authorization required. Add a LuaRust API key before this provider can run.';
+    }
     if (id === 'luacid' && provider.options?.transport === 'websocket' && !provider.apiKeySet && !provider.apiKey) {
         return 'A paid API key is required for WebSocket decompilation.';
     }
@@ -3143,6 +3358,7 @@ function decompilerRowHtml(id, index) {
         <div class="decompiler-provider-row ${locked ? 'decompiler-provider-row--pinned' : ''}" data-provider-id="${escapeHtml(id)}" draggable="false">
             <button class="decompiler-drag-handle" type="button" aria-label="${locked ? 'Provider is locked' : 'Drag to reorder'}" aria-disabled="${locked ? 'true' : 'false'}">${dragSvg}</button>
             <div class="decompiler-rank">#${index + 1}</div>
+            ${decompilerIconHtml(id)}
             <div class="decompiler-provider-copy">
                 <div class="decompiler-provider-name">${escapeHtml(ui.label)}${decompilerRowVersionHtml(id, provider)}</div>
                 <div class="decompiler-provider-meta">${escapeHtml(meta)}</div>
@@ -3155,6 +3371,13 @@ function decompilerRowHtml(id, index) {
             </div>
         </div>
     `;
+}
+
+function decompilerIconHtml(id) {
+    const ui = providerUi(id);
+    if (ui.icon) return `<img class="decompiler-provider-icon" src="/api/harness-icon?name=decompiler-${encodeURIComponent(id)}" alt="" width="18" height="18" decoding="async">`;
+    const [background, color] = ui.tile || ['#8d99a6', '#111'];
+    return `<span class="decompiler-provider-icon decompiler-provider-icon--letter" style="background:${background};color:${color}" aria-hidden="true">${escapeHtml(ui.label.trim().charAt(0).toUpperCase())}</span>`;
 }
 
 function renderDecompilerSettings(options = {}) {
@@ -3178,7 +3401,7 @@ function renderDecompilerAddMenu() {
     );
     const existing = disabled.map(id => {
         const ui = providerUi(id);
-        return `<button class="settings-add-provider-item" type="button" data-add-provider="${escapeHtml(id)}"><strong>${escapeHtml(ui.label)}</strong><span>${escapeHtml(ui.byline)}</span></button>`;
+        return `<button class="settings-add-provider-item settings-add-provider-item--icon" type="button" data-add-provider="${escapeHtml(id)}">${decompilerIconHtml(id)}<strong>${escapeHtml(ui.label)}</strong><span>${escapeHtml(ui.byline)}</span></button>`;
     }).join('');
     menu.innerHTML = `${existing}<button class="settings-add-provider-item settings-add-provider-item--custom" type="button" data-add-custom-provider><strong>Custom provider</strong><span>Create a new HTTP workflow</span></button>`;
 }
@@ -3603,6 +3826,8 @@ function openDecompilerProviderModal(id, options = {}) {
             ? luacidProviderModalHtml(provider)
         : id === 'composite'
             ? compositeProviderModalHtml(provider)
+        : HOSTED_DECOMPILER_IDS.includes(id)
+            ? hostedProviderModalHtml(id, provider)
         : isCustomDecompilerProviderId(id)
             ? customProviderModalHtml(provider)
             : endpointProviderModalHtml(id, provider);
@@ -3708,6 +3933,37 @@ function compositeProviderModalHtml(provider) {
             ${decompilerOptionGroupsHtml(COMPOSITE_OPTION_GROUPS, options, COMPOSITE_DEFAULT_OPTIONS, 'decompilerModalCompositeOpt_')}
         </div>
         <div class="decompiler-modal-note">Options are sent as Composite query parameters. See <a href="${escapeHtml(providerUi('composite').websiteUrl)}" target="_blank" rel="noreferrer">composite.mspaint.cc</a>.</div>
+        <div class="decompiler-modal-footer">
+            <span class="decompiler-modal-note" data-provider-save-status>Saved automatically</span>
+            <button class="modal-btn modal-btn--cancel" type="button" data-action="close-provider-modal">Close</button>
+        </div>
+    `;
+}
+
+function hostedProviderModalHtml(id, provider) {
+    const ui = providerUi(id);
+    const maskedKey = provider.apiKey || (provider.apiKeySet ? '••••••••' : '');
+    const defaults = decompilerOptionDefaults(ui.optionGroups);
+    const options = { ...defaults, ...(provider.options && typeof provider.options === 'object' && !Array.isArray(provider.options) ? provider.options : {}) };
+    return `
+        ${ui.keyLabel ? `
+        <div class="settings-field">
+            <label>API key ${ui.keyLabel === 'Required' ? '<span class="settings-required">*</span>' : '<span class="decompiler-field-hint">Optional</span>'}</label>
+            <input type="password" id="decompilerModalHostedKey" value="${escapeHtml(maskedKey)}" placeholder="${escapeHtml(ui.label)} API key">
+        </div>` : ''}
+        <div class="settings-field">
+            <label>Endpoint</label>
+            <input type="url" id="decompilerModalEndpoint" value="${escapeHtml(provider.endpoint || '')}">
+        </div>
+        <div class="decompiler-option-panel" id="decompilerModalHostedOptions">
+            <div class="decompiler-option-panel-head">
+                <span>Decompiler options</span>
+                <button class="decompiler-option-reset" type="button" data-action="reset-all-decompiler-options">Reset all</button>
+            </div>
+            ${decompilerOptionGroupsHtml(ui.optionGroups, options, defaults, 'decompilerModalHostedOpt_')}
+            ${decompilerExtraOptionsHtml('decompilerModalHostedExtraOptions', decompilerExtraOptions(options, ui.optionGroups))}
+        </div>
+        <div class="decompiler-modal-note">Options left on their default are not sent. See the <a href="${escapeHtml(ui.docsUrl)}" target="_blank" rel="noreferrer">${escapeHtml(ui.label)} docs</a>.</div>
         <div class="decompiler-modal-footer">
             <span class="decompiler-modal-note" data-provider-save-status>Saved automatically</span>
             <button class="modal-btn modal-btn--cancel" type="button" data-action="close-provider-modal">Close</button>
@@ -4109,16 +4365,10 @@ async function saveDecompilerProviderModal(options = {}) {
         provider.version = version ? Number(version) : null;
         renderDecompilerModalVersion(id);
         renderDecompilerRowVersion(id);
-        try {
-            provider.options = {
-                ...readDecompilerExtraOptions('decompilerModalOracleExtraOptions'),
-                ...readDecompilerOptionInputs($('decompilerModalOracleOptions'))
-            };
-        } catch {
-            setDecompilerProviderSaveStatus('Not saved: extra options must be a JSON object.', true);
-            if (!options.silent) showToast('Oracle extra options must be a JSON object', 'error');
-            return false;
-        }
+        provider.options = {
+            ...readDecompilerExtraOptions('decompilerModalOracleExtraOptions'),
+            ...readDecompilerOptionInputs($('decompilerModalOracleOptions'))
+        };
     } else if (id === 'luacid') {
         const key = ($('decompilerModalLuacidKey')?.value || '').trim();
         if (!key.startsWith('••')) {
@@ -4127,24 +4377,15 @@ async function saveDecompilerProviderModal(options = {}) {
             provider.apiKeyDirty = true;
         }
         provider.endpoint = endpointToMcpHostValue($('decompilerModalLuacidEndpoint')?.value || '');
-        try {
-            const parsed = {
-                ...readDecompilerExtraOptions('decompilerModalLuacidExtraOptions'),
-                ...readDecompilerOptionInputs($('decompilerModalLuacidOptions'))
-            };
-            const transport = ['http', 'websocket'].includes($('decompilerModalLuacidTransport')?.value)
-                ? $('decompilerModalLuacidTransport').value
-                : 'auto';
-            provider.options = {
-                ...parsed,
-                transport,
-                transportExplicit: transport !== 'auto'
-            };
-        } catch {
-            setDecompilerProviderSaveStatus('Not saved: extra options must be a JSON object.', true);
-            if (!options.silent) showToast('Luacid extra options must be a JSON object', 'error');
-            return false;
-        }
+        const transport = ['http', 'websocket'].includes($('decompilerModalLuacidTransport')?.value)
+            ? $('decompilerModalLuacidTransport').value
+            : 'auto';
+        provider.options = {
+            ...readDecompilerExtraOptions('decompilerModalLuacidExtraOptions'),
+            ...readDecompilerOptionInputs($('decompilerModalLuacidOptions')),
+            transport,
+            transportExplicit: transport !== 'auto'
+        };
     } else if (id === 'composite') {
         const key = ($('decompilerModalCompositeKey')?.value || '').trim();
         if (!key.startsWith('••')) {
@@ -4154,6 +4395,17 @@ async function saveDecompilerProviderModal(options = {}) {
         }
         provider.endpoint = endpointToMcpHostValue($('decompilerModalCompositeEndpoint')?.value || '') || 'https://composite.mspaint.cc/decompile';
         provider.options = readDecompilerOptionInputs($('decompilerModalCompositeOptions'));
+    } else if (HOSTED_DECOMPILER_IDS.includes(id)) {
+        const key = ($('decompilerModalHostedKey')?.value || '').trim();
+        if ($('decompilerModalHostedKey') && !key.startsWith('••')) {
+            provider.apiKey = key;
+            provider.apiKeySet = Boolean(key);
+            provider.apiKeyDirty = true;
+        }
+        provider.endpoint = endpointToMcpHostValue($('decompilerModalEndpoint')?.value || '');
+        const defaults = decompilerOptionDefaults(providerUi(id).optionGroups);
+        const chosen = { ...readDecompilerExtraOptions('decompilerModalHostedExtraOptions'), ...readDecompilerOptionInputs($('decompilerModalHostedOptions')) };
+        provider.options = Object.fromEntries(Object.entries(chosen).filter(([key, value]) => value !== defaults[key]));
     } else if (isCustomDecompilerProviderId(id)) {
         let custom;
         try {
@@ -4278,7 +4530,7 @@ $('settingsAddDecompilerMenu').addEventListener('click', (e) => {
     const id = item.dataset.addProvider;
     closeDecompilerAddMenu();
     activateDecompilerProvider(id);
-    if (id === 'oracle' || id === 'luacid' || id === 'composite' || id === 'fission' || id === 'shiny' || id === 'tovek' || isCustomDecompilerProviderId(id)) {
+    if (id === 'oracle' || id === 'luacid' || id === 'composite' || id === 'fission' || id === 'shiny' || id === 'tovek' || id === 'unlu' || id === 'unreadable' || id === 'luarust' || isCustomDecompilerProviderId(id)) {
         openDecompilerProviderModal(id);
         scheduleDecompilerProviderAutoSave(0);
     }
@@ -4338,8 +4590,14 @@ $('decompilerProviderBody').addEventListener('click', (e) => {
             const input = $(button.dataset.target);
             if (input) resetDecompilerOptionInput(input, button.dataset.default);
         });
-        const extra = panel?.querySelector('.decompiler-option-extra textarea');
-        if (extra) extra.value = '';
+        panel?.querySelectorAll('.decompiler-extra-row').forEach((row) => row.remove());
+        scheduleDecompilerProviderAutoSave(100);
+    } else if (action === 'add-extra-option') {
+        const rows = e.target.closest('.decompiler-option-extra').querySelector('[data-extra-rows]');
+        rows.insertAdjacentHTML('beforeend', decompilerExtraOptionRowHtml());
+        rows.lastElementChild.querySelector('[data-extra-key]').focus();
+    } else if (action === 'remove-extra-option') {
+        e.target.closest('.decompiler-extra-row').remove();
         scheduleDecompilerProviderAutoSave(100);
     }
 });

@@ -76,6 +76,11 @@ function providerDisplayName(id: DecompilerProviderId, provider: DecompilerProvi
   if (id === "konstant") return "Konstant";
   if (id === "fission") return "Fission";
   if (id === "tovek") return "Tovek";
+  if (id === "aster") return "Aster";
+  if (id === "unlu") return "unlu";
+  if (id === "unreadable") return "unreadable.gg";
+  if (id === "lunaux") return "LunaUX";
+  if (id === "luarust") return "LuaRust";
   if (isCustomDecompilerProviderId(id)) {
     const name = provider.options.name;
     return typeof name === "string" && name.trim()
@@ -670,6 +675,38 @@ async function runComposite(
   }
 }
 
+function bearerHeaders(provider: DecompilerProviderSettings): Record<string, string> {
+  return provider.apiKey ? { Authorization: `Bearer ${provider.apiKey}` } : {};
+}
+
+function scalarOptions(provider: DecompilerProviderSettings): Record<string, string | number | boolean> {
+  return Object.fromEntries(
+    Object.entries(provider.options).filter(([, value]) => ["string", "number", "boolean"].includes(typeof value))
+  ) as Record<string, string | number | boolean>;
+}
+
+async function runUnreadable(
+  provider: DecompilerProviderSettings,
+  bytecode: Buffer,
+  timeoutMs: number
+): Promise<ProviderRunResult> {
+  const result = await fetchText(
+    resolveProviderEndpoint(provider.endpoint),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...bearerHeaders(provider) },
+      body: JSON.stringify({ bytecode: bytecode.toString("base64"), options: provider.options }),
+    },
+    timeoutMs
+  );
+  if (!result.ok || typeof result.result !== "string") return result;
+  try {
+    const source = (JSON.parse(result.result) as { source?: unknown }).source;
+    if (typeof source === "string") return { ...result, result: source };
+  } catch {}
+  return { ...result, ok: false, result: undefined, error: "unreadable.gg returned no source." };
+}
+
 function customOptionString(
   provider: DecompilerProviderSettings,
   key: string,
@@ -950,6 +987,50 @@ async function runProvider(options: {
   }
   if (options.id === "konstant") {
     return runPlainBytecode(options.provider, options.bytecode, options.timeoutMs);
+  }
+  if (options.id === "unlu") {
+    const endpoint = withQuery(options.provider.endpoint, scalarOptions(options.provider));
+    return runPlainBase64({ ...options.provider, endpoint }, options.bytecodeBase64, options.timeoutMs, bearerHeaders(options.provider));
+  }
+  if (options.id === "aster") {
+    const { encoding, ...config } = options.provider.options;
+    return fetchText(
+      resolveProviderEndpoint(options.provider.endpoint),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...bearerHeaders(options.provider) },
+        body: JSON.stringify({ bytecode: options.bytecodeBase64, encoding, config }),
+      },
+      options.timeoutMs
+    );
+  }
+  if (options.id === "unreadable") {
+    return runUnreadable(options.provider, options.bytecode, options.timeoutMs);
+  }
+  if (options.id === "lunaux") {
+    return fetchText(
+      resolveProviderEndpoint(options.provider.endpoint),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bytecode: options.bytecodeBase64, options: options.provider.options }),
+      },
+      options.timeoutMs
+    );
+  }
+  if (options.id === "luarust") {
+    if (!options.provider.apiKey) {
+      return { ok: false, error: "LuaRust API key is not configured.", latencyMs: 0 };
+    }
+    return fetchText(
+      resolveProviderEndpoint(options.provider.endpoint),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...bearerHeaders(options.provider) },
+        body: JSON.stringify({ ...options.provider.options, script: options.bytecodeBase64 }),
+      },
+      options.timeoutMs
+    );
   }
   if (options.id === "oracle") {
     return runOracle(options.provider, options.bytecodeBase64, options.timeoutMs);

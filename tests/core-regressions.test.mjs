@@ -429,6 +429,46 @@ test("Tovek receives base64 bytecode and supported output flags through the deco
   assert.equal(received[1].headers["x-decompile-flags"], "");
 });
 
+test("Luaudit hosted providers send their documented request shapes", async (t) => {
+  const http = await import("node:http");
+  const received = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    received.push({ path: req.url, headers: req.headers, body: Buffer.concat(chunks) });
+    res.writeHead(200);
+    res.end(req.url.startsWith("/unreadable") ? JSON.stringify({ source: "return 1" }) : "return 1");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const bytes = Buffer.from([6, 0, 1, 203, 255]);
+  const bytecodeBase64 = bytes.toString("base64");
+  const settings = normalizeDecompilerSettingsInput({
+    providers: {
+      aster: { enabled: true, endpoint: `${base}/aster`, options: { encoding: "roblox", guessTypes: true } },
+      unlu: { enabled: true, endpoint: `${base}/unlu`, apiKey: "unlu_k", options: { style: "roblox", width: 120 } },
+      unreadable: { enabled: true, endpoint: `${base}/unreadable`, options: { preset: "raw", constLocals: true } },
+      lunaux: { enabled: true, endpoint: `${base}/lunaux`, options: { useConst: true } },
+      luarust: { enabled: true, endpoint: `${base}/luarust`, apiKey: "rk" },
+    },
+  });
+  for (const id of ["aster", "unlu", "unreadable", "lunaux", "luarust"]) {
+    const result = await decompileBytecode(settings, { bytecodeBase64, requestedProvider: id });
+    assert.equal(result.providerId, id, result.error);
+    assert.match(result.source, /return 1$/);
+  }
+  const [aster, unlu, unreadable, lunaux, luarust] = received;
+  assert.deepEqual(JSON.parse(aster.body), { bytecode: bytecodeBase64, encoding: "roblox", config: { guessTypes: true } });
+  assert.equal(unlu.path, "/unlu?style=roblox&width=120");
+  assert.equal(unlu.body.toString(), bytecodeBase64);
+  assert.equal(unlu.headers.authorization, "Bearer unlu_k");
+  assert.deepEqual(JSON.parse(unreadable.body), { bytecode: bytes.toString("base64"), options: { preset: "raw", constLocals: true } });
+  assert.deepEqual(JSON.parse(lunaux.body), { bytecode: bytecodeBase64, options: { useConst: true } });
+  assert.equal(JSON.parse(luarust.body).script, bytecodeBase64);
+  assert.equal(luarust.headers.authorization, "Bearer rk");
+});
+
 test("a custom decompiler provider can send JSON and read a nested JSON response", async (t) => {
   let receivedBody = "";
   let receivedAuthorization = "";
