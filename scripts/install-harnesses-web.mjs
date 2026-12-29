@@ -22,6 +22,17 @@ const repoRoot = path.resolve(scriptDir, "..");
 const assetsDir = path.join(repoRoot, "src", "http", "assets", "installer");
 const installerPath = path.join(scriptDir, "install-harnesses.mjs");
 
+const { dependencies = {} } = JSON.parse(await fs.readFile(path.join(repoRoot, "package.json"), "utf8"));
+const missingDependencies = [];
+for (const name of Object.keys(dependencies)) {
+  await fs.access(path.join(repoRoot, "node_modules", name, "package.json")).catch(() => missingDependencies.push(name));
+}
+if (missingDependencies.length > 0) {
+  console.error(`Dependencies are missing: ${missingDependencies.join(", ")}`);
+  console.error(`Run npm install in ${repoRoot}, then run npm run install:harness again.`);
+  process.exit(1);
+}
+
 const host = readArg("--host") || "127.0.0.1";
 const port = parsePort(readArg("--port") || "18766");
 const shouldOpen = !process.argv.includes("--no-open");
