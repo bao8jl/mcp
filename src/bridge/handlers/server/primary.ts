@@ -3,7 +3,6 @@ import { WebSocketServer } from "ws";
 import { WS_PORT } from "../../../config.js";
 import { isTrustedRequest } from "../../../http/local-admin.js";
 import { dispatchHttp, dispatchWs, loadRoutes } from "../../../http/router.js";
-import { resetPrimaryState } from "../shared/communication.js";
 import { resetRegistry } from "../shared/registry.js";
 
 export async function startAsPrimary(): Promise<void> {
@@ -11,7 +10,6 @@ export async function startAsPrimary(): Promise<void> {
 
   return new Promise((resolve, reject) => {
     resetRegistry();
-    resetPrimaryState();
 
     const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
       void dispatchHttp(req, res);

@@ -2,13 +2,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  GetResponseOfIdFromClient,
-  SendArbitraryDataToClient,
-} from "../bridge/handlers/shared/communication.js";
-import { getActiveClientId, resolveTargetClient } from "../bridge/handlers/shared/registry.js";
+import { SendArbitraryDataToClient } from "../bridge/handlers/shared/communication.js";
+import { waitForResponse } from "../bridge/handlers/shared/pending-requests.js";
+import { getActiveClientId, resolveTargetClient, takeClientNews } from "../bridge/handlers/shared/registry.js";
 import { RobloxResponse } from "../bridge/types.js";
-import { INVALID_CLIENT_ERROR, NO_CLIENT_ERROR } from "./errors.js";
+import { noClientError } from "./errors.js";
 
 export const DEFAULT_TOOL_OUTPUT_CHAR_LIMIT = 6000;
 export const HARD_TOOL_OUTPUT_CHAR_LIMIT = 32000;
@@ -140,18 +138,12 @@ export function toolTextResponse(
 /**
  * Build a compact one-line stamp identifying the client a result came from,
  * so the model does not blend stale results across clients (context poisoning).
- * Returns "" when it can't be resolved.
+ * Returns "" when the session already knows that this is its only client.
  */
 export function clientStampPrefix(): string {
-  try {
-    const clientId = getActiveClientId();
-    const target = resolveTargetClient(clientId);
-    if (!target) return "";
-    const place = target.placeName || target.placeId || "?";
-    return `[client=${target.clientId} place=${place} job=${target.jobId ?? "?"}]\n`;
-  } catch {
-    return "";
-  }
+  const target = resolveTargetClient(getActiveClientId());
+  if (!target || !takeClientNews(target.clientId)) return "";
+  return `[client=${target.clientId} place=${target.placeName || target.placeId || "?"} job=${target.jobId ?? "?"}]\n`;
 }
 
 /**
@@ -195,10 +187,9 @@ export async function sendAndWait(options: SendAndWaitOptions): Promise<ToolText
     getActiveClientId()
   );
 
-  if (callId === null) return NO_CLIENT_ERROR;
-  if (callId === "INVALID_CLIENT") return INVALID_CLIENT_ERROR;
+  if (callId === null) return noClientError();
 
-  const response = await GetResponseOfIdFromClient(callId, options.timeoutMs);
+  const response = await waitForResponse(callId, options.timeoutMs);
 
   const failureField = options.failureField ?? "output";
 
@@ -246,12 +237,14 @@ export async function executeAndReport(options: {
     undefined,
     getActiveClientId()
   );
-  if (callId === null) return NO_CLIENT_ERROR;
-  if (callId === "INVALID_CLIENT") return INVALID_CLIENT_ERROR;
+  if (callId === null) return noClientError();
 
-  const response = await GetResponseOfIdFromClient(callId, (options.waitSeconds + 5) * 1000);
+  const response = await waitForResponse(callId, (options.waitSeconds + 5) * 1000);
+  if (response.clientLeft) {
+    return toolTextResponse(`${options.name} was sent, but the client left the place, closed or lost the connection before it reported a result.`);
+  }
   if (response.timedOut) {
-    return toolTextResponse(`${options.name} was sent, but the client did not report a result. It may have left the place, or its connector is older than this server.`);
+    return toolTextResponse(`${options.name} was sent, but the client did not report a result.`);
   }
   if (response.error !== undefined) return toolTextResponse(`${options.name} failed: ${response.error}`, {}, true);
   return toolTextResponse(

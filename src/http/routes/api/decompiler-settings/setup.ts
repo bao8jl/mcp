@@ -23,7 +23,7 @@ import {
 import { readJsonBody } from "../../../body.js";
 import { logServerEvent } from "../../../server-logs.js";
 import { startManagedLocalProvider } from "../../../../decompiler/local-provider-process.js";
-import { stopManagedLocalProvider } from "../../../../decompiler/local-process-lifetime.js";
+import { registerLocalDecompilerLifetime, stopManagedLocalProvider } from "../../../../decompiler/local-process-lifetime.js";
 
 const SETUP_ROOT = path.join(DECOMPILER_CONFIG_DIR, "decompilers");
 const DECOMPILER_INSTALLS_PATH = path.join(DECOMPILER_CONFIG_DIR, "decompiler-installs.json");
@@ -732,6 +732,8 @@ export async function ensureConfiguredLocalDecompilerProvidersRunning(
     }
 
     const endpoint = provider.endpoint || (id === "shiny" ? SHINY_LOCAL_ENDPOINT : id === "tovek" ? TOVEK_LOCAL_ENDPOINT : FISSION_LOCAL_ENDPOINT);
+    // One that already runs stops with the last server that is registered.
+    registerLocalDecompilerLifetime();
     const result = await ensureLocalDecompilerProviderRunning(id, endpoint);
     results.push(result);
     if (!result.ok) {

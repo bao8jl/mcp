@@ -1,5 +1,5 @@
 import type { WebSocket } from "ws";
-import { handleRobloxResponse } from "../../bridge/handlers/shared/communication.js";
+import { settleRequest } from "../../bridge/handlers/shared/pending-requests.js";
 import {
   detachClientSocket,
   getClientIdByWs,
@@ -66,7 +66,7 @@ export function WS(ws: WebSocket): void {
         return;
       }
 
-      handleRobloxResponse(data as RobloxResponse);
+      settleRequest(data as RobloxResponse);
     } catch (e) {
       console.error("[Primary] Error parsing Roblox WS message:", e);
     }

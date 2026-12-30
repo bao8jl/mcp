@@ -6,6 +6,7 @@ import type { RobloxClient } from "../../types.js";
 import { clearScriptSourceIndex } from "./script-source-store.js";
 import { clearDecompilerHealthForClient } from "../../../decompiler/health.js";
 import { clearExecutions } from "./execution-history.js";
+import { failRequestsOf } from "./pending-requests.js";
 
 const clientRegistry: Map<string, RobloxClient> = new Map();
 const wsToClientId: Map<WebSocket, string> = new Map();
@@ -13,9 +14,16 @@ const HTTP_CLIENT_RETENTION_MS = HTTP_POLL_TIMEOUT * 2;
 export const WS_CLIENT_RETENTION_MS = 60000;
 
 let activeClientId: string | undefined = undefined;
+let lastDeparture: { username: string; placeName: string; at: number } | undefined;
 
 export interface ClientSelection {
   clientId?: string;
+  /** The account of that client, which gets a new client id in every place. */
+  userId?: number;
+  /** Set with set-active-client, so another account must not take its place. */
+  chosen?: boolean;
+  /** The client that the last identity stamp of this session named. */
+  stampedClientId?: string;
 }
 
 const toolClientContext = new AsyncLocalStorage<{
@@ -38,9 +46,21 @@ function isClientActive(entry: RobloxClient): boolean {
   return Date.now() - entry.lastHttpPoll < HTTP_POLL_TIMEOUT;
 }
 
+function noteDeparture(entry: RobloxClient): void {
+  failRequestsOf(entry.clientId);
+  lastDeparture = { username: entry.username, placeName: entry.placeName, at: Date.now() };
+}
+
+export function describeLastDeparture(): string | undefined {
+  if (!lastDeparture) return undefined;
+  const seconds = Math.round((Date.now() - lastDeparture.at) / 1000);
+  return `${lastDeparture.username} left "${lastDeparture.placeName}" ${seconds} s ago; wait-for-client waits for the next place.`;
+}
+
 function removeClient(clientId: string, reason: string): void {
   const entry = clientRegistry.get(clientId);
   if (!entry) return;
+  if (entry.disconnectedAt === undefined) noteDeparture(entry);
   if (entry.ws) wsToClientId.delete(entry.ws);
   entry.pendingPollResolve?.([]);
   clientRegistry.delete(clientId);
@@ -87,6 +107,7 @@ export function detachClientSocket(clientId: string, ws: WebSocket): void {
 
   entry.ws = undefined;
   entry.disconnectedAt = Date.now();
+  noteDeparture(entry);
   console.error(`[Registry] Client socket closed, keeping session for reconnect: ${clientId}`);
 }
 
@@ -127,6 +148,8 @@ export function setActiveClientId(clientId: string): void {
   const context = toolClientContext.getStore();
   if (context) {
     context.selection.clientId = clientId;
+    context.selection.userId = clientRegistry.get(clientId)?.userId;
+    context.selection.chosen = true;
     context.clientId = clientId;
     return;
   }
@@ -137,6 +160,7 @@ export function resetRegistry(): void {
   for (const clientId of [...clientRegistry.keys()]) removeClient(clientId, "reset");
   wsToClientId.clear();
   activeClientId = undefined;
+  lastDeparture = undefined;
 }
 
 export function registerClient(info: {
@@ -153,6 +177,7 @@ export function registerClient(info: {
   if (existing) {
     if (existing.ws && existing.ws !== info.ws) {
       wsToClientId.delete(existing.ws);
+      failRequestsOf(existing.clientId);
       try {
         existing.ws.close();
       } catch {
@@ -194,6 +219,7 @@ export function registerClient(info: {
     placeName: info.placeName,
     transport: info.transport,
     ws: info.ws,
+    connectedAt: Date.now(),
     lastHttpPoll: Date.now(),
     pendingHttpCommands: [],
     pendingPollResolve: null,
@@ -262,4 +288,47 @@ export function resolveTargetClient(clientId?: string): RobloxClient | null {
   const wsCl = active.filter((c) => c.transport === "ws");
   if (wsCl.length > 0) return wsCl[wsCl.length - 1]!;
   return active.sort((a, b) => b.lastHttpPoll - a.lastHttpPoll)[0]!;
+}
+
+/**
+ * The client a session's calls go to: the one it used last, the same account after a place change,
+ * or the only client there is. A chosen client never gives way to another account.
+ */
+export function resolveSessionClient(selection: ClientSelection): RobloxClient | null {
+  const active = getActiveClients();
+  const target =
+    active.find((entry) => entry.clientId === selection.clientId) ??
+    active.filter((entry) => entry.userId !== 0 && entry.userId === selection.userId).at(-1) ??
+    (!selection.chosen && active.length === 1 ? active[0] : undefined);
+  if (!target) return null;
+  selection.clientId = target.clientId;
+  selection.userId = target.userId;
+  return target;
+}
+
+/** Moves the session to a client it did not use last: a freshly started one, or one of its own account. */
+export function adoptNextClient(wanted: { connectedSince?: number; placeId?: number }): boolean {
+  const context = toolClientContext.getStore();
+  if (!context) return false;
+  const { selection } = context;
+  const next = getActiveClients().filter((entry) =>
+    entry.clientId !== selection.clientId &&
+    (wanted.connectedSince === undefined
+      ? !selection.userId || entry.userId === selection.userId
+      : entry.connectedAt >= wanted.connectedSince) &&
+    (wanted.placeId === undefined || entry.placeId === wanted.placeId)
+  ).at(-1);
+  if (!next) return false;
+  context.clientId = selection.clientId = next.clientId;
+  selection.userId = next.userId;
+  return true;
+}
+
+/** Whether a result has to name its client: several are connected, or the session has not met this one. */
+export function takeClientNews(clientId: string): boolean {
+  const selection = toolClientContext.getStore()?.selection;
+  if (!selection) return true;
+  const isNews = selection.stampedClientId !== clientId || getActiveClients().length > 1;
+  selection.stampedClientId = clientId;
+  return isNews;
 }

@@ -1185,6 +1185,15 @@ test("placeholder decompiler output is not stored in the script source cache", (
   clearScriptSourceIndex(id.clientId);
 });
 
+test("a script that only mentions a decompiler message is kept", () => {
+  const id = identity("decompiler-message");
+  const source = "-- line\n".repeat(200) + 'warn("Failed to decompile")\n';
+  upsertScriptSources(id, { hasFinishedMapping: true, sourcesToMap: 1, processedSources: 1, scripts: [{ debugId: "a", path: "Tool", source }] });
+  assert.equal(getScriptSourceIndex(id).scripts.length, 1);
+  assert.equal(getScriptSourceIndex(id).sourceIndexComplete, true);
+  clearScriptSourceIndex(id.clientId);
+});
+
 test("placeholder decompiler output is not stored as source", async (t) => {
   t.mock.method(globalThis, "fetch", async () => {
     return new Response(

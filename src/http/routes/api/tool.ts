@@ -1,8 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import {
-  GetResponseOfIdFromClient,
-  SendArbitraryDataToClient,
-} from "../../../bridge/handlers/shared/communication.js";
+import { SendArbitraryDataToClient } from "../../../bridge/handlers/shared/communication.js";
+import { waitForResponse } from "../../../bridge/handlers/shared/pending-requests.js";
 import {
   getActiveClients,
   resolveTargetClient,
@@ -352,8 +350,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
 
       const callId = SendArbitraryDataToClient("get-script-content", data, undefined, target.clientId);
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
-      if (callId === "INVALID_CLIENT") return jsonErr(res, "Invalid client.");
-      const response = await GetResponseOfIdFromClient(callId, 15000);
+      const response = await waitForResponse(callId, 15000);
       if (response.error) return jsonErr(res, response.error);
       return jsonOk(res, {
         result: resultText(
@@ -392,8 +389,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       data.source = sourceWithThreadContext(code, 8);
       const callId = SendArbitraryDataToClient(robloxType, data, undefined, target.clientId, "dashboard");
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
-      if (callId === "INVALID_CLIENT") return jsonErr(res, "Invalid client.");
-      const response = await GetResponseOfIdFromClient(callId, timeout);
+      const response = await waitForResponse(callId, timeout);
       if (response.error) return jsonErr(res, response.error);
       return jsonOk(res, {
         result: resultText(
@@ -410,7 +406,6 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       data.source = sourceWithThreadContext(code, 8);
       const callId = SendArbitraryDataToClient(robloxType, data, undefined, target.clientId, "dashboard");
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
-      if (callId === "INVALID_CLIENT") return jsonErr(res, "Invalid client.");
       return jsonOk(res, { result: "Code dispatched to client." });
     }
 
@@ -439,9 +434,8 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
 
     const callId = SendArbitraryDataToClient(robloxType, data, undefined, target.clientId);
     if (!callId) return jsonErr(res, "Failed to dispatch to client.");
-    if (callId === "INVALID_CLIENT") return jsonErr(res, "Invalid client.");
 
-    const response = await GetResponseOfIdFromClient(callId, 15000);
+    const response = await waitForResponse(callId, 15000);
     if (response.error) return jsonErr(res, response.error);
     return jsonOk(res, {
       result: resultText(

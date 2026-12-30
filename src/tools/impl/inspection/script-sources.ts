@@ -9,7 +9,7 @@ import {
 } from "../../../bridge/handlers/shared/script-source-store.js";
 import { ensureScriptMapping } from "../../../bridge/handlers/shared/script-mapping.js";
 import { toolTextResponse, type ToolTextResponse } from "../../factory.js";
-import { INVALID_CLIENT_ERROR, NO_CLIENT_ERROR } from "../../errors.js";
+import { noClientError } from "../../errors.js";
 
 export type ScriptSearchDocument = StoredScriptSource;
 export type ScriptSearchIndex = ScriptSourceIndex;
@@ -21,15 +21,8 @@ export type ScriptSearchIndexResult =
 export async function fetchScriptSearchIndex(
   options: { allowIncomplete?: boolean; startMapping?: boolean } = {}
 ): Promise<ScriptSearchIndexResult> {
-  const selectedClientId = getActiveClientId();
-  const target = resolveTargetClient(selectedClientId);
-
-  if (!target) {
-    return {
-      ok: false,
-      response: selectedClientId ? INVALID_CLIENT_ERROR : NO_CLIENT_ERROR,
-    };
-  }
+  const target = resolveTargetClient(getActiveClientId());
+  if (!target) return { ok: false, response: noClientError() };
 
   if (options.startMapping !== false) await ensureScriptMapping(target);
 

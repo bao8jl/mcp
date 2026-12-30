@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 
-import { registerLocalDecompilerLifetime } from "./decompiler/local-process-lifetime.js";
 import { loadDecompilerSettings } from "./decompiler/settings.js";
 import { ensureConfiguredLocalDecompilerProvidersRunning } from "./http/routes/api/decompiler-settings/setup.js";
 import { startAsPrimary } from "./bridge/handlers/server/primary.js";
 import { installServerLogCapture } from "./http/server-logs.js";
 
 installServerLogCapture();
-registerLocalDecompilerLifetime();
 
 startAsPrimary()
   .then(async () => {

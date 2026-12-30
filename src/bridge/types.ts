@@ -10,6 +10,7 @@ export interface RobloxClient {
   placeName: string;
   transport: "ws" | "http";
   ws?: WebSocket;
+  connectedAt: number;
   lastHttpPoll: number;
   disconnectedAt?: number;
   pendingHttpCommands: string[];
@@ -20,11 +21,8 @@ export interface RobloxResponse {
   id: string;
   output?: string;
   error?: string;
+  timedOut?: boolean;
+  /** The client was gone before it could answer. */
+  clientLeft?: boolean;
   [key: string]: unknown;
 }
-
-export type ResponseResolver = (data: RobloxResponse) => void;
-
-export const NO_CLIENT_SENTINEL = null;
-export const INVALID_CLIENT_SENTINEL = "INVALID_CLIENT";
-export type DispatchResult = string | null | "INVALID_CLIENT";

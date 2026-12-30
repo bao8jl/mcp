@@ -7,21 +7,42 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "../dist/mcp/server.js";
 import {
-  registerClient, getClientById, resetRegistry, unregisterClient,
+  detachClientSocket, registerClient, getClientById, resetRegistry, unregisterClient,
   getActiveClientId, setActiveClientId,
 } from "../dist/bridge/handlers/shared/registry.js";
-import {
-  handleRobloxResponse, resetPrimaryState, SendArbitraryDataToClient,
-} from "../dist/bridge/handlers/shared/communication.js";
+import { SendArbitraryDataToClient } from "../dist/bridge/handlers/shared/communication.js";
+import { settleRequest } from "../dist/bridge/handlers/shared/pending-requests.js";
 import { upsertScriptSources } from "../dist/bridge/handlers/shared/script-source-store.js";
 import { POST as toolPost } from "../dist/http/routes/api/tool.js";
 
-test.beforeEach(() => { resetRegistry(); resetPrimaryState(); });
-test.afterEach(() => { resetRegistry(); resetPrimaryState(); });
+test.beforeEach(resetRegistry);
+test.afterEach(resetRegistry);
 
-function roblox(name) {
-  const id = registerClient({ username: name, userId: 1, placeId: 1, jobId: name, placeName: name, transport: "http" });
+const accounts = new Map();
+
+function roblox(name, place = name) {
+  if (!accounts.has(name)) accounts.set(name, accounts.size + 1);
+  const id = registerClient({ username: name, userId: accounts.get(name), placeId: 1, jobId: place, placeName: place, transport: "http" });
   return getClientById(id);
+}
+
+function gameSocket() {
+  const socket = new EventEmitter();
+  socket.readyState = 1;
+  socket.messages = [];
+  socket.send = message => socket.messages.push(JSON.parse(message));
+  socket.close = () => { socket.readyState = 3; };
+  return socket;
+}
+
+function robloxSocket(name, sessionId, ws = gameSocket()) {
+  const id = registerClient({ username: name, userId: 90, placeId: 1, jobId: name, placeName: name, sessionId, transport: "ws", ws });
+  return { id, ws };
+}
+
+async function answer(client, pending, output) {
+  settleRequest({ id: (await nextCommand(client)).id, output });
+  return (await pending).content[0].text;
 }
 
 async function session(t) {
@@ -55,7 +76,7 @@ test("session defaults and concurrent per-call targets stay isolated through res
 
   const schemas = (await one.listTools()).tools;
   for (const tool of schemas) {
-    if (["list-clients", "set-active-client", "screenshot-window", "list-roblox-windows"].includes(tool.name)) continue;
+    if (["list-clients", "set-active-client", "wait-for-client", "screenshot-window", "list-roblox-windows"].includes(tool.name)) continue;
     assert.equal(tool.inputSchema.properties.clientId.type, "string", tool.name);
     assert.ok(!tool.inputSchema.required?.includes("clientId"), tool.name);
   }
@@ -66,8 +87,8 @@ test("session defaults and concurrent per-call targets stay isolated through res
   const [commandA, commandB] = await Promise.all([nextCommand(a), nextCommand(b)]);
   await call(one, "set-active-client", { clientId: b.clientId });
   setActiveClientId(b.clientId);
-  handleRobloxResponse({ id: commandB.id, output: "only B" });
-  handleRobloxResponse({ id: commandA.id, output: "only A" });
+  settleRequest({ id: commandB.id, output: "only B" });
+  settleRequest({ id: commandA.id, output: "only A" });
   const [resultA, resultB] = await Promise.all([pendingA, pendingB]);
   assert.ok(resultA.content[0].text.includes(`[client=${a.clientId} `));
   assert.ok(resultB.content[0].text.includes(`[client=${b.clientId} `));
@@ -77,14 +98,17 @@ test("session defaults and concurrent per-call targets stay isolated through res
   const explicitA = call(one, "get-game-info", { clientId: a.clientId.slice(0, 12) });
   const explicitB = call(one, "get-game-info", { clientId: b.clientId });
   const [overrideA, overrideB] = await Promise.all([nextCommand(a), nextCommand(b)]);
-  handleRobloxResponse({ id: overrideB.id, output: "override B" });
-  handleRobloxResponse({ id: overrideA.id, output: "override A" });
+  settleRequest({ id: overrideB.id, output: "override B" });
+  settleRequest({ id: overrideA.id, output: "override A" });
   const overrides = await Promise.all([explicitA, explicitB]);
   assert.ok(overrides[0].content[0].text.includes(a.clientId));
   assert.ok(overrides[1].content[0].text.includes(b.clientId));
 
-  await call(one, "execute", { code: "print('default B')" });
-  assert.match((await nextCommand(b)).source, /default B/);
+  const executed = call(one, "execute", { code: "print('default B')" });
+  const execute = await nextCommand(b);
+  assert.match(execute.source, /default B/);
+  settleRequest({ id: execute.id, output: "finished" });
+  await executed;
   assert.equal(a.pendingHttpCommands.length, 0);
   for (const clientId of ["not-a-client", " "]) {
     assert.equal((await call(one, "execute", { code: "must not run", clientId })).isError, true);
@@ -147,18 +171,106 @@ test("explicit HTTP targets win over a connected WebSocket client, including Rem
   assert.equal(command.direction, "Both");
   assert.equal(command.clientId, undefined, "routing metadata must not leak into the Roblox payload");
   assert.equal(ws.messages.length, 0);
-  handleRobloxResponse({ id: command.id, output: "HTTP remotes" });
+  settleRequest({ id: command.id, output: "HTTP remotes" });
   assert.ok((await pending).content[0].text.includes(http.clientId));
   assert.equal((await call(client, "remote-spy", { operation: "block", clientId: http.clientId })).isError, true);
   assert.equal(http.pendingHttpCommands.length, 0);
-  await call(client, "execute", { code: "WS default" });
+  const executed = call(client, "execute", { code: "WS default" });
+  for (let i = 0; i < 200 && ws.messages.length < 1; i++) await delay(5);
   assert.match(ws.messages.at(-1).source, /WS default/);
+  settleRequest({ id: ws.messages.at(-1).id, output: "finished" });
+  await executed;
 });
 
-function gameSocket() {
-  const socket = new EventEmitter();
-  socket.readyState = 1;
-  socket.messages = [];
-  socket.send = message => socket.messages.push(JSON.parse(message));
-  return socket;
-}
+test("a waiting call ends at once when its client leaves or connects anew", async (t) => {
+  const client = await session(t);
+  for (const leave of [
+    ({ id, ws }) => detachClientSocket(id, ws),
+    ({ id }) => unregisterClient(id),
+    () => robloxSocket("A", "same-session"),
+  ]) {
+    const game = robloxSocket("A", "same-session");
+    const started = Date.now();
+    const probe = call(client, "get-data-by-code", { code: "return 1", timeout: 5000 });
+    const teleport = call(client, "execute", { code: "teleport()" });
+    for (let i = 0; i < 200 && game.ws.messages.length < 2; i++) await delay(5);
+    assert.equal(game.ws.messages.length, 2);
+    leave(game);
+    const [data, executed] = await Promise.all([probe, teleport]);
+    assert.ok(Date.now() - started < 1000, "must not wait for the timeout");
+    assert.equal(data.isError, true);
+    assert.match(data.content[0].text, /left the place, closed or lost the connection/);
+    assert.ok(!executed.isError, "code that changes the place is not a failure");
+    assert.match(executed.content[0].text, /was sent, but the client left/);
+    resetRegistry();
+  }
+});
+
+test("a session follows its account to the next place and never moves to another account", async (t) => {
+  const client = await session(t);
+  const lobby = roblox("Alice", "Lobby"), other = roblox("Bob");
+  await call(client, "set-active-client", { clientId: lobby.clientId });
+  unregisterClient(lobby.clientId);
+  const refused = await call(client, "execute", { code: "must not reach Bob" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /Bob/, "the error lists who is connected");
+  assert.equal(other.pendingHttpCommands.length, 0);
+
+  const game = roblox("Alice", "Game");
+  assert.match(await answer(game, call(client, "get-game-info"), "in the game"), /in the game/);
+  assert.equal(other.pendingHttpCommands.length, 0);
+});
+
+test("a session that never chose a client keeps the account it started with", async (t) => {
+  const client = await session(t);
+  const alice = roblox("Alice");
+  await answer(alice, call(client, "get-game-info"), "alice");
+  const bob = roblox("Bob");
+  assert.match(await answer(alice, call(client, "get-game-info"), "still alice"), /still alice/);
+  unregisterClient(alice.clientId);
+  assert.match(await answer(bob, call(client, "get-game-info"), "only bob is left"), /only bob is left/);
+
+  const fresh = await session(t);
+  roblox("Carol");
+  const unclear = await call(fresh, "execute", { code: "for whom?" });
+  assert.equal(unclear.isError, true);
+  assert.match(unclear.content[0].text, /Bob[\s\S]*Carol/);
+});
+
+test("wait-for-client continues with the next client of the same account", async (t) => {
+  const client = await session(t);
+  const lobby = roblox("Alice", "Lobby");
+  await answer(lobby, call(client, "get-game-info"), "lobby");
+  roblox("Bob");
+  const waiting = call(client, "wait-for-client", { timeoutSeconds: 5 });
+  await delay(300);
+  unregisterClient(lobby.clientId);
+  const game = roblox("Alice", "Game");
+  assert.match((await waiting).content[0].text, new RegExp(`Connected after [01] s:[\\s\\S]*\\* ${game.clientId}`));
+  assert.match(await answer(game, call(client, "get-game-info"), "game"), /game/);
+
+  assert.equal((await call(client, "wait-for-client", { open: true })).isError, true);
+  const late = await call(client, "wait-for-client", { timeoutSeconds: 1 });
+  assert.equal(late.isError, true);
+  assert.match(late.content[0].text, /No new client within 1 s[\s\S]*Alice/);
+});
+
+test("results name their client only when that is news", async (t) => {
+  const client = await session(t);
+  const alice = roblox("Alice", "Lobby");
+  assert.match(await answer(alice, call(client, "get-game-info"), "1"), /^\[client=/);
+  assert.equal(await answer(alice, call(client, "get-game-info"), "2"), "2");
+  unregisterClient(alice.clientId);
+  const game = roblox("Alice", "Game");
+  assert.match(await answer(game, call(client, "get-game-info"), "3"), /^\[client=\S+ place=Game /);
+  roblox("Bob");
+  assert.match(await answer(game, call(client, "get-game-info"), "4"), /^\[client=/);
+});
+
+test("without a client the error says who left and how long ago", async (t) => {
+  const client = await session(t);
+  assert.match((await call(client, "execute", { code: "x" })).content[0].text, /No Roblox client is connected/);
+  const game = robloxSocket("Alice", "gone");
+  detachClientSocket(game.id, game.ws);
+  assert.match((await call(client, "execute", { code: "x" })).content[0].text, /Alice left "Alice" \d+ s ago/);
+});

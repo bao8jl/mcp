@@ -2,12 +2,15 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
+  resolveSessionClient,
   resolveTargetClient,
   withClientSelection,
   type ClientSelection,
 } from "../bridge/handlers/shared/registry.js";
-import { INVALID_CLIENT_ERROR, NO_CLIENT_ERROR } from "./errors.js";
+import { noClientError } from "./errors.js";
 
+/** These work without a client, so they take no clientId for routing. */
+const MANAGEMENT_TOOLS = new Set(["list-clients", "set-active-client", "wait-for-client"]);
 const selections = new WeakMap<McpServer, ClientSelection>();
 const clientIdSchema = z.string().trim().min(1).max(160).describe(
   "Target client ID (or unique prefix) from list-clients. Overrides this session's default for this call only; use for concurrent multi-client work."
@@ -25,7 +28,7 @@ export function registerClientTool<Shape extends z.ZodRawShape = {}>(
     selections.set(server, selection);
   }
   const sessionSelection = selection;
-  const management = name === "list-clients" || name === "set-active-client";
+  const management = MANAGEMENT_TOOLS.has(name);
   const schema = config.inputSchema ?? z.object({});
   const inputSchema = management ? schema : schema.extend({ clientId: clientIdSchema.optional() });
 
@@ -33,8 +36,8 @@ export function registerClientTool<Shape extends z.ZodRawShape = {}>(
     const requested = !management ? (args as { clientId?: string }).clientId : undefined;
     let clientId = requested ?? sessionSelection.clientId;
     if (!management) {
-      const target = resolveTargetClient(clientId);
-      if (!target) return clientId ? INVALID_CLIENT_ERROR : NO_CLIENT_ERROR;
+      const target = requested ? resolveTargetClient(requested) : resolveSessionClient(sessionSelection);
+      if (!target) return noClientError(clientId);
       clientId = target.clientId;
     }
     // Pin the target for the whole async call, including cache reads and result stamps.

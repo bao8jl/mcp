@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { isUnusableDecompiledSource } from "../../../decompiler/unusable-source.js";
 import { clearSemanticIndexForClient } from "../../../semantic/vector-index.js";
 
 export interface StoredScriptSource {
@@ -83,17 +84,6 @@ const storesByClientId: Map<string, ClientScriptSourceStore> = new Map();
 
 function hashSource(source: string): string {
   return crypto.createHash("sha256").update(source).digest("hex");
-}
-
-function isUnusableDecompiledSource(source: string): boolean {
-  const trimmed = source.trim();
-  if (!trimmed) return true;
-  const lowered = trimmed.toLowerCase();
-  return (
-    lowered.includes("failed to decompile") ||
-    lowered.includes("decompiler server not active") ||
-    lowered.includes("decompiler is not active")
-  );
 }
 
 function normalizeScriptHash(value: unknown): string | undefined {

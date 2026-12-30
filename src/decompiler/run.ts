@@ -13,6 +13,7 @@ import {
   type FissionBytecodeMode,
   type FissionSafeFlag,
 } from "./settings.js";
+import { isUnusableDecompiledSource } from "./unusable-source.js";
 import {
   getDecompilerProviderStatus,
   recordDecompilerProviderFailure,
@@ -165,17 +166,6 @@ function truncateErrorBody(body: string): string {
   return body.length > MAX_ERROR_BODY_CHARS
     ? `${body.slice(0, MAX_ERROR_BODY_CHARS)}...(truncated)`
     : body;
-}
-
-function isUnusableDecompiledSource(source: string): boolean {
-  const trimmed = source.trim();
-  if (!trimmed) return true;
-  const lowered = trimmed.toLowerCase();
-  return (
-    lowered.includes("failed to decompile") ||
-    lowered.includes("decompiler server not active") ||
-    lowered.includes("decompiler is not active")
-  );
 }
 
 function bufferToArrayBuffer(buffer: Buffer): ArrayBuffer {

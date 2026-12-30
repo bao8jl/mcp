@@ -1,5 +1,6 @@
 import type { RobloxClient } from "../../types.js";
-import { GetResponseOfIdFromClient, SendArbitraryDataToClient } from "./communication.js";
+import { SendArbitraryDataToClient } from "./communication.js";
+import { waitForResponse } from "./pending-requests.js";
 import { getScriptSourceIndex } from "./script-source-store.js";
 
 const ACKNOWLEDGE_TIMEOUT_MS = 3000;
@@ -20,8 +21,8 @@ export async function ensureScriptMapping(target: RobloxClient, waitMs = 20000):
   };
   if (requested.has(target) || isMapped()) return;
   const callId = SendArbitraryDataToClient("start-script-mapping", {}, undefined, target.clientId);
-  if (!callId || callId === "INVALID_CLIENT") return;
-  const response = await GetResponseOfIdFromClient(callId, ACKNOWLEDGE_TIMEOUT_MS);
+  if (!callId) return;
+  const response = await waitForResponse(callId, ACKNOWLEDGE_TIMEOUT_MS);
   // Older connectors do not answer: they map everything when they connect.
   requested.add(target);
   if (response.output !== "started") return;

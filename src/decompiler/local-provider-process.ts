@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { trackLocalDecompilerProcess } from "./local-process-lifetime.js";
+import { registerLocalDecompilerLifetime, trackLocalDecompilerProcess } from "./local-process-lifetime.js";
 import type { DecompilerProviderId } from "./settings.js";
 
 type LocalProviderId = Extract<DecompilerProviderId, "shiny" | "fission" | "tovek">;
@@ -15,6 +15,7 @@ export interface LocalProviderLaunch {
 }
 
 export function startManagedLocalProvider(launch: LocalProviderLaunch): void {
+  registerLocalDecompilerLifetime();
   fs.mkdirSync(path.dirname(launch.logPath), { recursive: true });
   const stdout = fs.openSync(launch.logPath, "a");
   const stderr = fs.openSync(launch.logPath, "a");

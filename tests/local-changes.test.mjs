@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -41,15 +43,53 @@ async function post(type, body, headers = {}) {
   return { status: response.status, body: await response.json() };
 }
 
-test("a running core refuses foreign pages and passes on what execute reports", async (t) => {
+async function startCore(t, corePort, env = {}) {
   const core = spawn(process.execPath, [path.join(root, "dist", "core.js")], {
-    env: { ...process.env, ROBLOX_MCP_PORT: String(port), ROBLOX_MCP_ALLOW_REMOTE: "" }, stdio: "ignore",
+    env: { ...process.env, ROBLOX_MCP_PORT: String(corePort), ROBLOX_MCP_ALLOW_REMOTE: "", ...env }, stdio: "ignore",
   });
   t.after(() => core.kill());
   for (let i = 0; i < 100; i += 1) {
-    if (await fetch(`${base}/api/server-info`).then((r) => r.ok, () => false)) break;
+    if (await fetch(`http://127.0.0.1:${corePort}/api/server-info`).then((r) => r.ok, () => false)) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+  assert.fail("the core did not start");
+}
+
+test("an open event stream keeps its session, a silent session ends, and no process is tracked without a local decompiler", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "roblox-mcp-home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await startCore(t, port + 1, { ROBLOX_MCP_SESSION_TTL_MS: "400", USERPROFILE: home, HOME: home });
+  const url = `http://127.0.0.1:${port + 1}/mcp`;
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const open = async () => {
+    const response = await fetch(url, { method: "POST", headers, body: JSON.stringify({
+      jsonrpc: "2.0", id: 1, method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } },
+    }) });
+    await response.text();
+    return response.headers.get("mcp-session-id");
+  };
+  const status = async (id) => {
+    const response = await fetch(url, { method: "POST", headers: { ...headers, "Mcp-Session-Id": id }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) });
+    await response.text();
+    return response.status;
+  };
+  const [streaming, silent] = [await open(), await open()];
+  const stop = new AbortController();
+  t.after(() => stop.abort());
+  const stream = await fetch(url, { headers: { Accept: "text/event-stream", "Mcp-Session-Id": streaming }, signal: stop.signal });
+  assert.equal(stream.status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  assert.equal(await status(streaming), 200);
+  assert.equal(await status(silent), 404);
+  stop.abort();
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  assert.equal(await status(streaming), 404, "the session ends some time after its stream");
+  assert.equal(fs.existsSync(path.join(home, ".roblox-mcp", "runtime")), false);
+});
+
+test("a running core refuses foreign pages and passes on what execute reports", async (t) => {
+  await startCore(t, port);
 
   assert.equal((await post("get-data-by-code", { code: "return 1" }, { Origin: "https://example.com" })).status, 403);
   const foreign = new WebSocket(`ws://127.0.0.1:${port}`, { origin: "https://example.com" });

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import registerSetActiveClient from "./impl/clients/set-active-client.js";
 import registerListClients from "./impl/clients/list-clients.js";
+import registerWaitForClient from "./impl/clients/wait-for-client.js";
 
 import registerExecute from "./impl/execution/execute.js";
 import registerExecuteFile from "./impl/execution/execute-file.js";
@@ -26,6 +27,7 @@ export function registerAllTools(server: McpServer): void {
   registerSetActiveClient(server);
 
   registerListClients(server);
+  registerWaitForClient(server);
 
   registerExecute(server);
   registerExecuteFile(server);

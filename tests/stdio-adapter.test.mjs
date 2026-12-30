@@ -537,14 +537,14 @@ test("adapter reports an ambiguous interrupted request without replaying it", as
   assert.ok(tools.result.tools.some((tool) => tool.name === "execute"));
 });
 
-test("a healthy adapter transparently replaces an expired idle session", async (t) => {
+test("an idle session stays while its adapter is connected", async (t) => {
   const port = await availablePort();
   const coreUrl = `http://127.0.0.1:${port}`;
   const environment = {
     ...process.env,
     ROBLOX_MCP_PORT: String(port),
     ROBLOX_MCP_CORE_URL: coreUrl,
-    ROBLOX_MCP_SESSION_TTL_MS: "150",
+    ROBLOX_MCP_SESSION_TTL_MS: "500",
   };
   const core = launchCore(environment);
   await waitForCore(coreUrl);
@@ -554,7 +554,9 @@ test("a healthy adapter transparently replaces an expired idle session", async (
     core.kill("SIGTERM");
   });
   await initializeAdapter(connection);
-  await waitForCore(coreUrl, (data) => data.mcpSessionCount === 0);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  const info = await (await fetch(`${coreUrl}/api/server-info`)).json();
+  assert.equal(info.mcpSessionCount, 1);
 
   connection.adapter.stdin.write(`${JSON.stringify({
     jsonrpc: "2.0",

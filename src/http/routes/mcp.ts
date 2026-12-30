@@ -17,6 +17,7 @@ interface McpSession {
   transport: StreamableHTTPServerTransport;
   server: ReturnType<typeof createMcpServer>;
   expiry: NodeJS.Timeout;
+  openStreams: number;
   clientInfo: McpClientInfo;
   connectedAt: number;
 }
@@ -64,8 +65,10 @@ function disposeSession(id: string): void {
   ]);
 }
 
+/** Restarts the idle time. It does not run while the client keeps an event stream open. */
 function touchSession(id: string, session: McpSession): void {
   clearTimeout(session.expiry);
+  if (session.openStreams > 0) return;
   session.expiry = setTimeout(() => disposeSession(id), SESSION_IDLE_TIMEOUT_MS);
   session.expiry.unref();
 }
@@ -159,6 +162,7 @@ export async function POST(
         transport,
         server,
         expiry: setTimeout(() => disposeSession(id), SESSION_IDLE_TIMEOUT_MS),
+        openStreams: 0,
         clientInfo,
         connectedAt: Date.now(),
       };
@@ -185,7 +189,12 @@ export async function GET(
     jsonRpcError(res, 404, "MCP session not found.");
     return;
   }
+  session.openStreams += 1;
   touchSession(id!, session);
+  res.once("close", () => {
+    session.openStreams -= 1;
+    touchSession(id!, session);
+  });
   await session.transport.handleRequest(req, res);
 }
 
