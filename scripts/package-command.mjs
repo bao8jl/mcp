@@ -25,3 +25,16 @@ export function resolveCargoCommand({ env = process.env, homeDir = os.homedir(),
   if (!command) throw new Error("Rust and Cargo were not found. Install Rust with rustup, then retry.");
   return { command, env: { ...env, [pathKey]: [...new Set(directories)].join(delimiter) } };
 }
+
+/** Removes the built adapter. Windows only lets the file of a running one be moved, so it waits in `spare` for a later build. */
+export function clearAdapter(file, spare) {
+  const inUse = /^adapter-in-use-\d+/;
+  for (const name of fsSync.readdirSync(spare).filter((entry) => inUse.test(entry))) {
+    try { fsSync.unlinkSync(path.join(spare, name)); } catch { /* It still runs. */ }
+  }
+  try {
+    fsSync.rmSync(file, { force: true });
+  } catch {
+    fsSync.renameSync(file, path.join(spare, `adapter-in-use-${Date.now()}${path.extname(file)}`));
+  }
+}

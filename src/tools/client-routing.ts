@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   resolveSessionClient,
   resolveTargetClient,
+  waitForReturningClient,
   withClientSelection,
   type ClientSelection,
 } from "../bridge/handlers/shared/registry.js";
@@ -33,6 +34,7 @@ export function registerClientTool<Shape extends z.ZodRawShape = {}>(
   const inputSchema = management ? schema : schema.extend({ clientId: clientIdSchema.optional() });
 
   server.registerTool(name, { ...config, inputSchema }, async (args) => {
+    await waitForReturningClient();
     const requested = !management ? (args as { clientId?: string }).clientId : undefined;
     let clientId = requested ?? sessionSelection.clientId;
     if (!management) {

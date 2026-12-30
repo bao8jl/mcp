@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { WebSocket } from "ws";
-import { HTTP_POLL_TIMEOUT } from "../../../config.js";
+import { HTTP_POLL_TIMEOUT, serverStartTime } from "../../../config.js";
 import type { RobloxClient } from "../../types.js";
 import { clearScriptSourceIndex } from "./script-source-store.js";
 import { clearDecompilerHealthForClient } from "../../../decompiler/health.js";
@@ -55,6 +55,15 @@ export function describeLastDeparture(): string | undefined {
   if (!lastDeparture) return undefined;
   const seconds = Math.round((Date.now() - lastDeparture.at) / 1000);
   return `${lastDeparture.username} left "${lastDeparture.placeName}" ${seconds} s ago; wait-for-client waits for the next place.`;
+}
+
+/** The connector tries at least every 4 s, so the game is back within this time after a start of the core. */
+const CLIENT_RETURN_MS = 6000;
+
+export async function waitForReturningClient(): Promise<void> {
+  while (clientRegistry.size === 0 && !lastDeparture && Date.now() - serverStartTime < CLIENT_RETURN_MS) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 function removeClient(clientId: string, reason: string): void {

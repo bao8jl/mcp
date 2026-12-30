@@ -32,14 +32,41 @@ struct Adapter {
     established_remote: bool,
 }
 
+/// An answer of the core other than success, with the reason it gave.
 #[derive(Debug)]
-struct HttpError(StatusCode);
+struct HttpError(StatusCode, Option<String>);
 impl std::fmt::Display for HttpError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Core HTTP status {}", self.0)
+        match &self.1 {
+            Some(reason) => write!(f, "{reason}"),
+            None => write!(f, "Core HTTP status {}", self.0),
+        }
     }
 }
 impl std::error::Error for HttpError {}
+
+enum Failure {
+    /// The core does not know the session or cannot be reached, so the request may be sent again.
+    NeverRan,
+    /// The core answered and turned the request down.
+    Refused,
+    /// The connection broke off, and the request may have run.
+    Unknown,
+}
+
+fn classify(error: &Error) -> Failure {
+    if let Some(HttpError(status, _)) = error.downcast_ref() {
+        return if *status == StatusCode::NOT_FOUND {
+            Failure::NeverRan
+        } else {
+            Failure::Refused
+        };
+    }
+    match error.downcast_ref::<reqwest::Error>() {
+        Some(error) if error.is_connect() => Failure::NeverRan,
+        _ => Failure::Unknown,
+    }
+}
 
 fn milliseconds(name: &str, fallback: u64) -> Duration {
     Duration::from_millis(
@@ -162,8 +189,11 @@ impl Adapter {
             .json(message)
             .send()
             .await?;
-        if !response.status().is_success() {
-            return Err(Box::new(HttpError(response.status())));
+        let status = response.status();
+        if !status.is_success() {
+            let body: Option<Value> = response.json().await.ok();
+            let reason = body.and_then(|v| v.pointer("/error/message")?.as_str().map(str::to_owned));
+            return Err(Box::new(HttpError(status, reason)));
         }
         Ok(response)
     }
@@ -289,7 +319,7 @@ impl Adapter {
                         return Ok(false);
                     }
                     if !response.status().is_success() {
-                        return Err(Box::new(HttpError(response.status())) as Error);
+                        return Err(Box::new(HttpError(response.status(), None)) as Error);
                     }
                     adapter.consume(response, false).await?;
                     Ok::<bool, Error>(true)
@@ -343,9 +373,21 @@ impl Adapter {
             let response = self.post(&replacement, &initialized).await?;
             self.consume(response, true).await?;
         }
+        let new_core = replacement.id.is_some() && replacement.instance != failed.instance;
         *self.session.lock().await = replacement.clone();
         self.start_events(replacement).await;
         eprintln!("[Adapter] Reconnected to the background MCP core.");
+        if new_core {
+            // It may be a newer build, so an open chat has to ask for the tools again.
+            self.emit(&json!({"jsonrpc":"2.0", "method":"notifications/tools/list_changed"}))
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn deliver(&self, session: &Session, message: &Value) -> Result<()> {
+        let response = self.post(session, message).await?;
+        self.consume(response, false).await?;
         Ok(())
     }
 
@@ -354,41 +396,37 @@ impl Adapter {
             let _guard = self.reconnecting.lock().await;
             self.session.lock().await.clone()
         };
-        let result = async {
-            let response = self.post(&session, &message).await?;
-            self.consume(response, false).await?;
-            Ok::<(), Error>(())
-        }
-        .await;
-        if let Err(error) = result {
-            let expired = error
-                .downcast_ref::<HttpError>()
-                .is_some_and(|e| e.0 == StatusCode::NOT_FOUND);
+        let Err(mut error) = self.deliver(&session, &message).await else {
+            return Ok(());
+        };
+        if !matches!(classify(&error), Failure::Refused) {
             match self.reconnect(&session).await {
-                Ok(()) if expired && self.session.lock().await.instance == session.instance => {
+                Ok(()) if matches!(classify(&error), Failure::NeverRan) => {
                     let replacement = self.session.lock().await.clone();
-                    let response = self.post(&replacement, &message).await?;
-                    self.consume(response, false).await?;
-                    return Ok(());
+                    match self.deliver(&replacement, &message).await {
+                        Ok(()) => return Ok(()),
+                        Err(again) => error = again,
+                    }
                 }
                 Err(reconnect_error) => {
                     eprintln!("[Adapter] Could not reconnect: {reconnect_error}")
                 }
                 _ => {}
             }
-            if let Some(id) = message.get("id") {
-                self.emit(&json!({"jsonrpc":"2.0", "id":id, "error":{
-                    "code":-32001,
-                    "message":"The core connection changed while this request was in flight. Its outcome is unknown, so the adapter did not retry it automatically.",
-                    "data":{"cause":error.to_string()}
-                }})).await?;
-            } else {
-                eprintln!(
-                    "[Adapter] A notification was dropped while the core connection was changing."
-                );
-            }
         }
-        Ok(())
+        let Some(id) = message.get("id") else {
+            eprintln!("[Adapter] A notification was dropped: {error}");
+            return Ok(());
+        };
+        let text = match classify(&error) {
+            Failure::NeverRan => "The background core cannot be reached, so this request did not run.".into(),
+            Failure::Refused => format!("The core refused this request: {error}"),
+            Failure::Unknown => "The core connection changed while this request was in flight. Its outcome is unknown, so the adapter did not retry it automatically.".into(),
+        };
+        self.emit(&json!({"jsonrpc":"2.0", "id":id, "error":{
+            "code":-32001, "message":text, "data":{"cause":error.to_string()}
+        }}))
+        .await
     }
 }
 
@@ -409,9 +447,12 @@ async fn run() -> Result<()> {
     };
     let established_remote = env::var("ROBLOX_MCP_ADAPTER_ESTABLISHED").as_deref() == Ok("1")
         || argument("--baseurl").as_deref() == Some(url.as_str());
+    // A core on this computer accepts at once, but Windows tries a closed port for two seconds.
+    let local = matches!(reqwest::Url::parse(&url)?.host_str(), Some("127.0.0.1" | "localhost"));
+    let connect_timeout = Duration::from_millis(if local { 300 } else { 2000 });
     let adapter = Arc::new(Adapter {
         client: Client::builder()
-            .connect_timeout(Duration::from_secs(2))
+            .connect_timeout(connect_timeout)
             .build()?,
         session: Mutex::new(Session {
             url: url.clone(),

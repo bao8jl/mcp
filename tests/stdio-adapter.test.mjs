@@ -12,6 +12,8 @@ import { pathToFileURL } from "node:url";
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const coreEntry = path.join(repoRoot, "dist", "core.js");
 const adapterEntry = path.join(repoRoot, "dist", "index.js");
+// Windows ends a killed process at once, without a signal that it could handle.
+const windows = process.platform === "win32";
 
 async function availablePort() {
   const server = net.createServer();
@@ -121,6 +123,10 @@ async function initializeAdapter(connection, id = 1) {
   return initialization;
 }
 
+function request(connection, id, method, params = {}) {
+  connection.adapter.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+}
+
 async function nextResponseFor(connection, ids) {
   const expected = new Set(ids);
   for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -153,6 +159,7 @@ async function launchCancellationProbeCore() {
   const cancellationReceived = new Promise((resolve) => {
     cancellationResolve = resolve;
   });
+  const received = [];
   const server = http.createServer((request, response) => {
     if (request.url === "/api/server-info") {
       response.writeHead(200, { "Content-Type": "application/json" });
@@ -182,10 +189,15 @@ async function launchCancellationProbeCore() {
     });
     request.on("end", () => {
       const message = JSON.parse(body);
+      received.push(message.method);
       const headers = {
         "Content-Type": "application/json",
         "Mcp-Session-Id": "cancellation-probe",
       };
+      if (message.method === "probe/broken") {
+        request.socket.destroy();
+        return;
+      }
       if (message.method === "initialize") {
         response.writeHead(200, headers);
         response.end(JSON.stringify({
@@ -235,6 +247,7 @@ async function launchCancellationProbeCore() {
   return {
     server,
     url: `http://127.0.0.1:${address.port}`,
+    received,
     slowStarted,
     cancellationReceived,
   };
@@ -492,13 +505,15 @@ test("adapter waits for an active update lock instead of racing to start the cor
   assert.equal(initialization.result.serverInfo.name, "cutover-adapter");
 });
 
-test("adapter reports an ambiguous interrupted request without replaying it", async (t) => {
+test("a call after a restart of the core is sent again, and the client learns about the new tools", async (t) => {
   const port = await availablePort();
   const coreUrl = `http://127.0.0.1:${port}`;
   const environment = {
     ...process.env,
     ROBLOX_MCP_PORT: String(port),
     ROBLOX_MCP_CORE_URL: coreUrl,
+    // The call has to find out by itself.
+    ROBLOX_MCP_CORE_MONITOR_INTERVAL_MS: "60000",
   };
   let core = launchCore(environment);
   await waitForCore(coreUrl);
@@ -508,33 +523,82 @@ test("adapter reports an ambiguous interrupted request without replaying it", as
     core.kill("SIGTERM");
   });
   await initializeAdapter(connection);
+  request(connection, 2, "tools/list");
+  await nextResponseFor(connection, [2]);
 
   core.kill("SIGTERM");
   await new Promise((resolve) => core.once("close", resolve));
   core = launchCore(environment);
   await waitForCore(coreUrl);
 
-  connection.adapter.stdin.write(`${JSON.stringify({
-    jsonrpc: "2.0",
-    id: 2,
-    method: "tools/list",
-    params: {},
-  })}\n`);
-  const interrupted = await connection.nextMessage();
-  assert.equal(interrupted.id, 2);
-  assert.equal(interrupted.error.code, -32001);
-  assert.match(interrupted.error.message, /did not retry it automatically/);
+  request(connection, 3, "tools/list");
+  const messages = [await connection.nextMessage(), await connection.nextMessage()];
+  const reply = messages.find((message) => message.id === 3);
+  assert.ok(reply?.result?.tools.some((tool) => tool.name === "execute"), JSON.stringify(reply)?.slice(0, 300));
+  assert.ok(messages.some((message) => message.method === "notifications/tools/list_changed"));
+});
 
-  connection.adapter.stdin.write(`${JSON.stringify({
-    jsonrpc: "2.0",
-    id: 3,
-    method: "tools/list",
-    params: {},
-  })}\n`);
-  const tools = await connection.nextMessage();
-  assert.equal(tools.id, 3);
-  assert.ok(tools.result.tools.some((tool) => tool.name === "list-clients"));
-  assert.ok(tools.result.tools.some((tool) => tool.name === "execute"));
+test("a call starts the core again when it is gone", async (t) => {
+  const port = await availablePort();
+  const coreUrl = `http://127.0.0.1:${port}`;
+  const connection = launchAdapter({ ...process.env, ROBLOX_MCP_PORT: String(port) }, "revival-adapter");
+  let corePid;
+  t.after(() => {
+    connection.adapter.kill("SIGTERM");
+    if (corePid) {
+      try { process.kill(corePid, "SIGTERM"); } catch {}
+    }
+  });
+  await initializeAdapter(connection);
+  request(connection, 2, "tools/list");
+  await nextResponseFor(connection, [2]);
+  corePid = (await waitForCore(coreUrl)).pid;
+  process.kill(corePid, "SIGTERM");
+  while (await fetch(`${coreUrl}/api/server-info`).then(() => true, () => false)) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
+  request(connection, 3, "tools/list");
+  const reply = await nextResponseFor(connection, [3]);
+  corePid = (await waitForCore(coreUrl)).pid;
+  assert.ok(reply.result?.tools.some((tool) => tool.name === "execute"), JSON.stringify(reply).slice(0, 300));
+});
+
+test("a request that broke off is reported and not sent again", async (t) => {
+  const probe = await launchCancellationProbeCore();
+  const connection = launchAdapter({ ...process.env, ROBLOX_MCP_CORE_URL: probe.url }, "broken-adapter");
+  t.after(() => {
+    connection.adapter.kill("SIGTERM");
+    probe.server.closeAllConnections();
+    probe.server.close();
+  });
+  await initializeAdapter(connection);
+  request(connection, 2, "probe/broken");
+  const reply = await nextResponseFor(connection, [2]);
+  assert.equal(reply.error.code, -32001);
+  assert.match(reply.error.message, /did not retry it automatically/);
+  assert.equal(probe.received.filter((method) => method === "probe/broken").length, 1);
+});
+
+test("a request that the core refuses gets the reason and keeps its session", async (t) => {
+  const port = await availablePort();
+  const coreUrl = `http://127.0.0.1:${port}`;
+  const environment = { ...process.env, ROBLOX_MCP_PORT: String(port), ROBLOX_MCP_CORE_URL: coreUrl };
+  const core = launchCore(environment);
+  await waitForCore(coreUrl);
+  const connection = launchAdapter(environment, "refused-adapter");
+  t.after(() => {
+    connection.adapter.kill("SIGTERM");
+    core.kill("SIGTERM");
+  });
+  await initializeAdapter(connection);
+  const sessions = async () => (await (await fetch(`${coreUrl}/api/status`)).json()).relayPeerList;
+  await waitForCore(coreUrl, (data) => data.mcpSessionCount === 1);
+  const before = await sessions();
+  request(connection, 2, "tools/call", { name: "execute", arguments: { code: "x".repeat(1024 * 1024) } });
+  const reply = await nextResponseFor(connection, [2]);
+  assert.match(reply.error.message, /Request body too large/);
+  assert.deepEqual(await sessions(), before);
 });
 
 test("an idle session stays while its adapter is connected", async (t) => {
@@ -630,7 +694,7 @@ test("core expires an MCP session after an adapter is killed abruptly", async (t
   assert.equal(expired.mcpSessionCount, 0);
 });
 
-test("native adapter forwards SSE messages and exits on SIGTERM with stdin open", async (t) => {
+test("native adapter forwards SSE messages and ends its session when it is stopped", async (t) => {
   let sessionDeleted = false;
   const requests = [];
   const server = http.createServer((request, response) => {
@@ -689,7 +753,8 @@ test("native adapter forwards SSE messages and exits on SIGTERM with stdin open"
   assert.equal(forwarded.headers["mcp-protocol-version"], "2025-06-18");
   assert.equal(forwarded.headers["x-roblox-mcp-server-name"], "sse-adapter");
   const closed = new Promise((resolve) => connection.adapter.once("close", resolve));
-  connection.adapter.kill("SIGTERM");
+  if (windows) connection.adapter.stdin.end();
+  else connection.adapter.kill("SIGTERM");
   await Promise.race([
     closed,
     new Promise((_, reject) => {
@@ -700,7 +765,7 @@ test("native adapter forwards SSE messages and exits on SIGTERM with stdin open"
   assert.equal(sessionDeleted, true);
 });
 
-for (const shutdown of ["SIGTERM", "EOF"]) {
+for (const shutdown of windows ? ["EOF"] : ["SIGTERM", "EOF"]) {
   test(`native adapter exits on ${shutdown} immediately after initialization`, { timeout: 5000 }, async (t) => {
     const probe = await launchCancellationProbeCore();
     const connection = launchAdapter({ ...process.env, ROBLOX_MCP_CORE_URL: probe.url }, "shutdown-adapter");

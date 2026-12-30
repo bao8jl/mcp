@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { serverStartTime } from "../dist/config.js";
 import { createMcpServer } from "../dist/mcp/server.js";
 import {
   detachClientSocket, registerClient, getClientById, resetRegistry, unregisterClient,
@@ -267,8 +268,17 @@ test("results name their client only when that is news", async (t) => {
   assert.match(await answer(game, call(client, "get-game-info"), "4"), /^\[client=/);
 });
 
+test("a call right after the start of the core waits for the game to connect again", async (t) => {
+  const client = await session(t);
+  t.mock.timers.enable({ apis: ["Date"], now: serverStartTime + 100 });
+  const pending = call(client, "get-game-info");
+  await delay(150);
+  assert.match(await answer(roblox("Alice"), pending, "back"), /back$/);
+});
+
 test("without a client the error says who left and how long ago", async (t) => {
   const client = await session(t);
+  t.mock.timers.enable({ apis: ["Date"], now: serverStartTime + 60_000 });
   assert.match((await call(client, "execute", { code: "x" })).content[0].text, /No Roblox client is connected/);
   const game = robloxSocket("Alice", "gone");
   detachClientSocket(game.id, game.ws);

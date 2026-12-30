@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
 import { isTrustedRequest } from "../dist/http/local-admin.js";
 import { conditionSource } from "../dist/tools/impl/inspection/wait-for-condition.js";
+import { clearAdapter } from "../scripts/package-command.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -126,4 +127,33 @@ test("a running core refuses foreign pages and passes on what execute reports", 
   assert.match((await run("ok"))[1], /finished without an error/);
   assert.match((await run("loop"))[1], /still running after 2 s/);
   assert.equal(seen[0].waitSeconds, 2);
+});
+
+test("a build replaces the adapter while a chat still uses it", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-build-"));
+  const name = process.platform === "win32" ? "roblox-mcp-adapter.exe" : "roblox-mcp-adapter";
+  const file = path.join(folder, name), spare = path.join(folder, "spare");
+  fs.mkdirSync(spare);
+  const build = () => fs.copyFileSync(path.join(root, "dist", name), file);
+  build();
+  const adapter = spawn(file, [], {
+    env: { ...process.env, ROBLOX_MCP_SERVER_ROOT: folder, ROBLOX_MCP_ADAPTER_ACTIVE_URL: "http://127.0.0.1:9" },
+    stdio: ["pipe", "ignore", "ignore"],
+  });
+  const closed = new Promise((resolve) => adapter.once("close", resolve));
+  t.after(async () => {
+    adapter.kill();
+    await closed;
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => adapter.once("spawn", resolve));
+
+  clearAdapter(file, spare);
+  build();
+  assert.equal(adapter.exitCode, null, "the running adapter goes on");
+  adapter.stdin.end();
+  await closed;
+  clearAdapter(file, spare);
+  assert.deepEqual(fs.readdirSync(spare), [], "what was set aside is removed once it is free");
+  assert.equal(fs.existsSync(file), false);
 });

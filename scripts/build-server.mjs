@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveTypeScriptCompiler, resolveCargoCommand } from "./package-command.mjs";
+import { clearAdapter, resolveTypeScriptCompiler, resolveCargoCommand } from "./package-command.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const defaultDist = path.join(root, "dist");
@@ -40,6 +40,7 @@ const native = reuseAdapter ? { status: 0 } : spawnSync(cargo.command, ["build",
 if (native.error) console.error(`Rust toolchain required: ${native.error.message}`);
 if (native.status !== 0) process.exit(native.status || 1);
 
+clearAdapter(path.join(outputDir, adapterName), path.join(root, "adapter", "target"));
 fs.rmSync(outputDir, { recursive: true, force: true });
 const compile = spawnSync(
   process.execPath,

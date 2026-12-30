@@ -18,7 +18,8 @@ Personal fork of [upio/roblox-executor-mcp](https://gitlab.com/upio/roblox-execu
 - Scripts are decompiled on the first search instead of on every join, and sources that only mention a decompiler error are no longer dropped.
 - Loading the connector again replaces the running one, see [advanced](docs/advanced.md#connector-options).
 - The core starts in a quarter of a second instead of more than one. Screenshots no longer block other calls.
-- `node scripts/build-server.mjs --reuse-adapter` builds without Rust when the adapter was built before.
+- When the core was stopped or updated, the next call starts it, waits for the game and goes through. A call that may have run already is never sent twice. Open chats then ask for the tools again, so they see new ones without a restart.
+- `npm run build` needs no Rust when the adapter was built before, and a build works while chats are open.
 
 Removed: updater, relay between several servers, installers and guides for other clients, setup for other devices in the dashboard, Linux screenshots, semantic search as a tool, research files.
 
