@@ -32,6 +32,18 @@ test("only this computer is trusted unless remote access is allowed", () => {
   assert.equal(isTrustedRequest(request("127.0.0.1", { host: "evil.example:16384" }), false), false);
 });
 
+test("a link opens the dashboard and nothing else", () => {
+  const link = { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+  const trusted = (method, url, headers = {}) =>
+    isTrustedRequest({ ...request("127.0.0.1", { ...link, ...headers }), method, url }, false);
+  assert.equal(trusted("GET", "/"), true);
+  assert.equal(trusted("GET", "/api/status"), false);
+  assert.equal(trusted("POST", "/"), false);
+  assert.equal(trusted("GET", "/", { "sec-fetch-dest": "iframe" }), false);
+  assert.equal(trusted("GET", "/", { "sec-fetch-mode": "no-cors" }), false);
+  assert.equal(trusted("GET", "/", { host: "evil.example:16384" }), false);
+});
+
 test("the condition keeps the code on its first lines and bounds the wait", () => {
   const source = conditionSource("return true -- note", 5, 0.5);
   assert.match(source, /^local __check = function\(\) return true -- note\nend/);

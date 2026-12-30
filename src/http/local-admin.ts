@@ -15,9 +15,17 @@ export function isLoopbackAddress(address: string | undefined): boolean {
   );
 }
 
+/** Opening the dashboard from a link. The other site only opens the page in a tab and cannot read or steer it. */
+function opensDashboard(req: IncomingMessage): boolean {
+  return (
+    req.method === "GET" && req.url === "/" &&
+    req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document"
+  );
+}
+
 function requestIsSameOrigin(req: IncomingMessage, allowRemoteHost = false): boolean {
   const fetchSite = req.headers["sec-fetch-site"];
-  if (typeof fetchSite === "string" && fetchSite !== "same-origin" && fetchSite !== "none") {
+  if (typeof fetchSite === "string" && fetchSite !== "same-origin" && fetchSite !== "none" && !opensDashboard(req)) {
     return false;
   }
 
