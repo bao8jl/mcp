@@ -9,6 +9,7 @@ import { WebSocket } from "ws";
 import { isTrustedRequest } from "../dist/http/local-admin.js";
 import { conditionSource } from "../dist/tools/impl/inspection/wait-for-condition.js";
 import { clearAdapter } from "../scripts/package-command.mjs";
+import { ensureExecutor } from "../dist/platform/executor.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = 20000 + Math.floor(Math.random() * 20000);
@@ -156,4 +157,18 @@ test("a build replaces the adapter while a chat still uses it", async (t) => {
   clearAdapter(file, spare);
   assert.deepEqual(fs.readdirSync(spare), [], "what was set aside is removed once it is free");
   assert.equal(fs.existsSync(file), false);
+});
+
+test("the executor is started only when it is not running", { skip: process.platform !== "win32" }, async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "mcp executor "));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const shortcut = path.join(folder, "start me.vbs"), mark = path.join(folder, "started");
+  assert.match(await ensureExecutor("not-running.exe", shortcut), /is missing/);
+  fs.writeFileSync(shortcut, `CreateObject("Scripting.FileSystemObject").CreateTextFile("${mark}").Close`);
+  assert.equal(await ensureExecutor(path.basename(process.execPath), shortcut), "");
+  assert.equal(fs.existsSync(mark), false);
+  assert.equal(await ensureExecutor("not-running.exe", shortcut), "Potassium was started. ");
+  for (let i = 0; i < 100 && !fs.existsSync(mark); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(fs.existsSync(mark));
+  await new Promise((resolve) => setTimeout(resolve, 300));
 });

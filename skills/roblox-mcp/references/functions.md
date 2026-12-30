@@ -14,7 +14,7 @@ Choose the first tool that can answer the question:
 
 - `list-clients`: List connected Roblox clients and their IDs.
 - `set-active-client`: Route later calls to one client.
-- `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`.
+- `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`, which also starts Potassium when it is not running.
 
 ## Inspection and search
 

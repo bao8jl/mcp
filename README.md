@@ -7,7 +7,7 @@ An MCP server for Windows and Claude Code. It lets an agent run code in a Roblox
 - Only this computer can use the server. Requests from other devices and from pages of other sites are refused; set the environment variable `ROBLOX_MCP_ALLOW_REMOTE=1` on the core to allow other devices.
 - `execute` and `execute-file` report compile errors, and the runtime errors and printed lines of the first seconds (`waitSeconds`). Code is sent as it is written, so directives such as `--!native` and line numbers stay right.
 - `wait-for-condition` waits in the game until a condition is true instead of being polled.
-- `wait-for-client` waits for the game after a teleport, rejoin or crash, and can start Roblox in a place.
+- `wait-for-client` waits for the game after a teleport, rejoin or crash, and can start Roblox in a place, together with Potassium when it is not running.
 - A session keeps following the same account when it changes the place. Calls end at once when the client leaves, and errors say who is connected or who left last.
 - Values are written exactly: whole numbers, valid text, instances as class and path. Nothing is downloaded for that, so the connector also starts when GitHub is not reachable.
 - Every tool takes the paths that the other tools show, also with dots, spaces and equal names in them.
