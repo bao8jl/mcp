@@ -21,6 +21,7 @@ Choose the first tool that can answer the question:
 - `get-game-info`: Read place and universe metadata.
 - `get-descendants-tree`: Summarize or inspect hierarchy below a root.
 - `search-instances`: Find instances with `QueryDescendants` selectors. Prefer this over retrieving descendants and filtering them afterward.
+- `inspect-instance`: Show the changed properties, attributes and tags of one instance; `filter` for one property.
 - `script-grep`: Search decompiled scripts by exact text or regex.
 - `get-script-content`: Read one script or a focused source range.
 - `get-console-output`: Read the console of the game and what executed code printed; narrow it with `level`, `sinceSeconds` and `filter`.
@@ -32,8 +33,13 @@ Choose the first tool that can answer the question:
 - `execute`: Run Luau for an intentional side effect; it reports compile errors, early runtime errors and printed lines, not values.
 - `wait-for-condition`: Wait until a read-only check becomes true instead of polling.
 - `execute-file`: Run a local `.luau` or `.lua` file for an intentional side effect.
-- `click-button`: Left-click a Roblox `GuiButton`. With no listener nothing reacts, so look for another button.
+- `click-button`: Left-click a Roblox `GuiButton`. With no listener nothing reacts, so use `mouse` or look for another button.
 - `type-text-box`: Put text into a Roblox `TextBox`.
+- `mouse`: Click, hold, drag, move or scroll at a GUI object, a part in view or `x, y`.
+- `keyboard`: Press keys together, or hold them with `down` until `up`.
+- `move-character`: Walk or teleport to a place; it tells how far the character ended from it.
+- `interact`: Use a ProximityPrompt, ClickDetector or touch part.
+- `camera`: Look at a place. Call it without `at` afterwards to give the camera back.
 
 ## Remote inspection
 
@@ -52,6 +58,7 @@ Choose the first tool that can answer the question:
 - Need to know when and in which order things happened, or a test runs longer than a call: use `record`, not a loop that collects values.
 - Need a custom read or returned values: use `get-data-by-code`, not `execute`.
 - Need an intentional side effect with no returned data: use `execute` or `execute-file`, then verify.
+- Need to act as a player: use `mouse`, `keyboard`, `move-character`, `interact` and `camera`, not desktop control, which takes the mouse away from the user.
 - Need to find GC functions or tables: use `get-data-by-code` with `filtergc`.
 - Need a custom selector-expressible instance query: use `QueryDescendants` inside `get-data-by-code`.
 

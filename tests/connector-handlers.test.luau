@@ -2,15 +2,19 @@ local Encode = require("../connector-src/utils/encode")
 local Console = require("../connector-src/utils/console")
 local Resolve = require("../connector-src/utils/resolve")
 
-local Classes = { TextButton = { "GuiButton" }, TextLabel = {}, Folder = {}, Part = { "BasePart" }, RemoteEvent = {}, StringValue = { "ValueBase" } }
+local Classes = { TextButton = { "GuiButton", "GuiObject" }, TextLabel = { "GuiObject" }, ProximityPrompt = {}, Folder = {}, Part = { "BasePart" }, RemoteEvent = {}, StringValue = { "ValueBase" } }
 local function Object(class, name, properties, children)
     local self = properties or {}
     self.IsFakeInstance, self.ClassName, self.Name, self.Children = true, class, name, children or {}
     for _, child in self.Children do child.Parent = self end
     function self:GetChildren() return self.Children end
     function self:IsA(wanted) return wanted == class or table.find(Classes[class] or {}, wanted) ~= nil end
-    function self:IsDescendantOf() return true end
+    function self:IsDescendantOf(ancestor) return ancestor == game or self.Parent ~= nil and (self.Parent == ancestor or self.Parent:IsDescendantOf(ancestor)) end
     function self:GetFullName() return if self.Parent and self.Parent ~= game then self.Parent:GetFullName() .. "." .. self.Name else self.Name end
+    function self:FindFirstChildWhichIsA(wanted)
+        for _, child in self.Children do if child:IsA(wanted) then return child end end
+        return nil
+    end
     function self:QueryDescendants(selector)
         local found = {}
         local function walk(parent)
@@ -46,6 +50,28 @@ print = console:Recorder("Output", function() end)
 local identity
 function setthreadidentity(level) identity = level end
 
+-- A character that a game can pull back, and a camera that sees only the first part.
+local V = {}
+V.__index = function(self, key) return if key == "Magnitude" then math.sqrt(self.X ^ 2 + self.Y ^ 2 + self.Z ^ 2) else nil end
+V.__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V.__sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V.__mul = function(a, b) return Vector3.new(a.X * b, a.Y * b, a.Z * b) end
+Enum = {
+    PathStatus = { Success = "Success" }, PathWaypointAction = { Jump = "Jump" }, CameraType = { Scriptable = "Scriptable", Custom = "Custom" },
+    KeyCode = { FromName = function(_, name) return if name ~= "Nope" then name else nil end },
+}
+Vector3 = { new = function(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V) end }
+CFrame = { new = function(position) return { Position = position } end, lookAt = function(from) return { Position = from } end }
+local Character = { Spot = Vector3.new(0, 0, 0) }
+function Character:PivotTo(frame) self.Spot = self.Pull or frame.Position end
+function Character:GetPivot() return { Position = self.Spot } end
+function Character:FindFirstChildOfClass() return { Health = 100, MoveTo = function(_, spot) Character.Spot = spot end } end
+for index, part in Parts do part.Position = Vector3.new(index, 0, 0) end
+workspace = { CurrentCamera = { CameraType = "Follow", WorldToViewportPoint = function(_, spot) return Vector3.new(300, 200, 5), spot.X == 1 end } }
+Instance = { new = function() return { Visible = true, Text = "Button", Destroy = function() end } end }
+Button.Visible, Button.GetAttributes, Button.GetTags = true, function() return { Price = 5 } end, function() return { "Sale" } end
+
+local sent = {}
 local bridge = { Callbacks = {} }
 function bridge:BindToType(name, callback) self.Callbacks[name] = callback end
 local context = {
@@ -59,13 +85,24 @@ local context = {
             assert(Box.Focused and utf8.len(character) == 1)
             Box.Text ..= character
         end,
+        SendMouseMoveEvent = function(_, x, y) table.insert(sent, `move {x} {y}`) end,
+        SendMouseButtonEvent = function(_, x, y, button, down) table.insert(sent, `{if down then "down" else "up"} {button} {x} {y}`) end,
+        SendMouseWheelEvent = function(_, x, y, up) table.insert(sent, `wheel {if up then "up" else "down"} {x} {y}`) end,
+        SendKeyEvent = function(_, down, key) table.insert(sent, `{if down then "down" else "up"} {key}`) end,
     },
+    GuiService = { GetGuiInset = function() return { X = 0, Y = 58 } end },
+    ReflectionService = { GetPropertiesOfClass = function() return { { Name = "Visible" }, { Name = "Text" }, { Name = "Locked" } } end },
+    PathfindingService = { CreatePath = function()
+        return { Status = "NoPath", ComputeAsync = function() end }
+    end },
+    Players = { LocalPlayer = { Character = Character, PlayerGui = { GetGuiObjectsAtPosition = function() return getfenv().Under end } } },
     RobloxReplicatedStorage = { GetServerType = { InvokeServer = function() return "StandardServer" end } },
 }
 local registrars = {
     require("../connector-src/bridge/handlers/core"),
     require("../connector-src/bridge/handlers/instances"),
     require("../connector-src/bridge/handlers/input"),
+    require("../connector-src/bridge/handlers/control"),
     require("../connector-src/bridge/handlers/remote-spy"),
 }
 for _, register in registrars do register(context, bridge) end
@@ -106,6 +143,7 @@ assert(string.find(info, "PlaceId = 113191753203169", 1, true) and string.find(i
 assert(string.find(info, 'ServerType = "StandardServer"', 1, true), info)
 
 -- A click is the left button only, and says whether anything listens.
+local ok, message
 local fired = {}
 function firesignal(signal) table.insert(fired, signal) end
 function getconnections(signal) return if signal == Button.Activated then { 1, 2 } else {} end
@@ -113,13 +151,74 @@ same(call("click-button", { path = "Shop.Buy" }), "Clicked Shop.Buy. Listeners: 
 assert(#fired == 4 and not table.find(fired, Button.MouseButton2Click))
 same(call("click-button", { path = "Shop.Buy", action = "MouseButton2Click" }), "Clicked Shop.Buy. Listeners: MouseButton2Click 0. No script listens, so nothing happened.")
 
+-- The mouse goes through the input of the game: at the middle of an object, or at a point, and is always let go.
+Button.AbsolutePosition, Button.AbsoluteSize = { X = 10, Y = 20 }, { X = 100, Y = 40 }
+local function mouse(data)
+    table.clear(sent)
+    data.holdSeconds = 0
+    local ok, text = pcall(call, "mouse", data)
+    return text .. " | " .. table.concat(sent, ", ")
+end
+getfenv().Under = { Button }
+same(mouse({ action = "click", at = "Shop.Buy" }), "click at Shop.Buy (60, 98). | move 60 98, down 0 60 98, up 0 60 98")
+same(mouse({ action = "click", right = true, at = "5, 7.5" }), "click at 5, 7.5. | move 5 7.5, down 1 5 7.5, up 1 5 7.5")
+same(mouse({ action = "scroll", at = "5, 7", amount = -2 }), "scroll at 5, 7. | move 5 7, wheel down 5 7, wheel down 5 7")
+same(mouse({ action = "drag", at = "Shop.Buy", to = "160, 98" }):gsub("move 70 98.*move 150 98", "..."), "drag from Shop.Buy (60, 98) to 160, 98. | move 60 98, down 0 60 98, ..., move 160 98, up 0 160 98")
+same(mouse({ action = "drag", at = "5, 7" }), "A drag needs to. | ")
+same(mouse({ action = "down", at = "5, 7" }), "down at 5, 7. | move 5 7, down 0 5 7")
+same(mouse({ action = "click", at = "Map.Part1" }), "click at Map.Part1 (300, 200). | move 300 200, down 0 300 200, up 0 300 200")
+same(mouse({ action = "click", at = "Map.Part2" }), "Map.Part2 is not in view. Turn the camera to it first. | ")
+getfenv().Under = { Object("TextLabel", "Note"), Object("TextLabel", "Cover", { Active = true }), Button }
+same(mouse({ action = "move", at = "Shop.Buy" }), "move at Shop.Buy (60, 98). Cover [TextLabel] lies over it and may catch it. | move 60 98")
+getfenv().Under = {}
+same(mouse({ action = "click", at = "Shop.Buy" }), "Shop.Buy is not on the screen: it is hidden, or outside. | ")
+
+table.clear(sent)
+same(call("keyboard", { action = "press", keys = { "LeftShift", "W" }, holdSeconds = 0 }), "press: LeftShift + W.")
+same(table.concat(sent, ", "), "down LeftShift, down W, up W, up LeftShift")
+table.clear(sent)
+call("keyboard", { action = "up", keys = { "W" } })
+same(table.concat(sent, ", "), "up W")
+ok, message = pcall(call, "keyboard", { action = "press", keys = { "W", "Nope" }, holdSeconds = 0 })
+assert(not ok and #sent == 1, message)
+
+-- A teleport says where the character is afterwards, so a game that pulls it back is seen.
+same(call("move-character", { to = "1, 2, 3", how = "teleport" }), "Teleported. The character is at 1, 2, 3, 0 studs from there.")
+Character.Pull = Vector3.new(1, 2, 13)
+same(call("move-character", { to = "1, 2, 3", how = "teleport" }), "Teleported. The character is at 1, 2, 13, 10 studs from there.")
+Character.Pull = nil
+same(call("move-character", { to = "1, 2, 43", how = "walk", timeoutSeconds = 5 }), "Arrived. The character is at 1, 2, 43, 0 studs from there.")
+
+-- The camera goes back to the kind that the game had, also after two looks.
+same(call("camera", { at = "0, 0, 0", from = "0, 5, 0" }):match("^The camera looks at"), "The camera looks at")
+call("camera", { at = "Map.Part1", distance = 20 })
+assert(workspace.CurrentCamera.CameraType == "Scriptable")
+same(call("camera", {}), "The camera is back with the game.")
+same(workspace.CurrentCamera.CameraType, "Follow")
+
+local used
+function fireproximityprompt(prompt) used = prompt end
+local Gate = Object("Folder", "Gate", nil, { Object("ProximityPrompt", "Prompt") })
+Gate.Parent = game
+table.insert(game.Children, Gate)
+same(call("interact", { path = "Gate" }), "Used Gate.Prompt [ProximityPrompt].")
+assert(used.Name == "Prompt")
+ok, message = pcall(call, "interact", { path = "Shop.Buy" })
+same(message, "Shop.Buy holds no ProximityPrompt, ClickDetector or touch part.")
+table.remove(game.Children)
+
+-- Only what differs from a new instance is shown, unless all is asked for.
+same(call("inspect-instance", { path = "Shop.Buy" }), 'Shop.Buy [TextButton]\nText = "Buy\\nnow"\nAttributes:\nPrice = 5\nTags: Sale')
+same(call("inspect-instance", { path = "Shop.Buy", filter = "visible" }), "Shop.Buy [TextButton]\nVisible = true")
+same(call("inspect-instance", { path = "Shop.Buy", filter = "zzz" }), "Shop.Buy [TextButton]\nNo property or attribute has 'zzz' in its name.")
+
 -- Text is set, or typed letter by letter into the box and nowhere else.
 getfenv().Box = Box
 same(call("type-text-box", { path = "Box", text = "Ánh", enter = true }), 'Typed into Menu.Name. Its text is now "Ánh".')
 assert(Box.Entered == true and not Box.Focused)
 same(call("type-text-box", { path = "Box", text = " 5é", useKeyPress = true }), 'Typed into Menu.Name. Its text is now "Ánh 5é".')
 assert(Box.Entered == false)
-local ok, message = pcall(call, "type-text-box", { path = "Shop.Buy", text = "x" })
+ok, message = pcall(call, "type-text-box", { path = "Shop.Buy", text = "x" })
 assert(not ok)
 same(message, "Shop.Buy is a TextButton, not a TextBox.")
 

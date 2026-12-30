@@ -14,6 +14,7 @@ local registrars = {
     require("./handlers/instances"),
     require("./handlers/remote-spy"),
     require("./handlers/input"),
+    require("./handlers/control"),
     require("./handlers/record"),
 }
 local reconnectDelay = 1

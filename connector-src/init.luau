@@ -28,6 +28,8 @@ local LogService: LogService = cloneref(game:GetService("LogService"))
 local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 local Players: Players = cloneref(game:GetService("Players"))
 local TeleportService: TeleportService = cloneref(game:GetService("TeleportService"))
+local PathfindingService: PathfindingService = cloneref(game:GetService("PathfindingService"))
+local ReflectionService = cloneref(game:GetService("ReflectionService"))
 
 --// Libraries \\--
 
@@ -241,6 +243,8 @@ require("./bridge/runtime")({
     GuiService = GuiService,
     Players = Players,
     TeleportService = TeleportService,
+    PathfindingService = PathfindingService,
+    ReflectionService = ReflectionService,
     MarketplaceService = MarketplaceService,
     RobloxReplicatedStorage = RobloxReplicatedStorage,
     VirtualInputManager = VirtualInputManager,

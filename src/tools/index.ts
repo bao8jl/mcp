@@ -21,6 +21,13 @@ import registerRemoteSpy from "./impl/remote-spy/remote-spy.js";
 import registerTypeTextBox from "./impl/gui/type-text-box.js";
 import registerClickButton from "./impl/gui/click-button.js";
 
+import registerMouse from "./impl/control/mouse.js";
+import registerKeyboard from "./impl/control/keyboard.js";
+import registerMoveCharacter from "./impl/control/move-character.js";
+import registerInteract from "./impl/control/interact.js";
+import registerCamera from "./impl/control/camera.js";
+import registerInspectInstance from "./impl/control/inspect-instance.js";
+
 import registerScreenshotWindow from "./impl/windows/screenshot-window.js";
 import registerListRobloxWindows from "./impl/windows/list-roblox-windows.js";
 
@@ -47,6 +54,13 @@ export function registerAllTools(server: McpServer): void {
 
   registerTypeTextBox(server);
   registerClickButton(server);
+
+  registerMouse(server);
+  registerKeyboard(server);
+  registerMoveCharacter(server);
+  registerInteract(server);
+  registerCamera(server);
+  registerInspectInstance(server);
 
   registerScreenshotWindow(server);
   registerListRobloxWindows(server);

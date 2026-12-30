@@ -19,6 +19,7 @@ Apply these defaults unless the task meets an exception in [references/runtime-p
 6. Use `execute` or `execute-file` only for intentional side effects or code that does not need to return data. Errors and printed lines of the first `waitSeconds` come back with the result. Verify the effect with a focused read.
 7. Use `record` to follow something over time: `start` it before the action, do the action, then `read`. Give it only the values that matter, and `remotes` only when the calls matter, because that hooks the game.
 8. Pass paths to the tools as they were shown, for example `Players.Name.PlayerGui.Main.Buy Now`. A wrong path is answered with the children that exist.
+9. Act as a player with `mouse`, `keyboard`, `move-character`, `interact` and `camera`. They stay inside the game; do not use desktop control for Roblox. Let go what you hold with `down`, and give the camera back.
 
 ## Operating workflow
 

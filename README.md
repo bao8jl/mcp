@@ -16,6 +16,7 @@ An MCP server for Windows and Claude Code. It lets an agent run code in a Roblox
 - A message on the screen of the game, such as a kick or a lost connection, is shown with every result.
 - `remote-spy` lists the busiest remotes first and shows the values a remote function returned.
 - `type-text-box` types into the box and nowhere else; `click-button` is a left click and says whether a script listens.
+- `mouse`, `keyboard`, `move-character`, `interact` and `camera` play through the game's own input, so the mouse and keyboard of the computer stay free. `inspect-instance` shows what is special about one instance.
 - Scripts are decompiled on the first search, not on every join.
 - Loading the connector again replaces the running one, see [advanced](docs/advanced.md#connector-options).
 - The core starts in a quarter of a second, and screenshots do not block other calls.
