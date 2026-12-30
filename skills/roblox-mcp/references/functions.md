@@ -10,12 +10,11 @@ Choose the first tool that can answer the question:
 2. `get-data-by-code` for a small custom read that must return values.
 3. `execute` or `execute-file` for an intentional side effect.
 
-Do not use `execute` plus `print` as a substitute for returned data.
-
 ## Client routing
 
 - `list-clients`: List connected Roblox clients and their IDs.
 - `set-active-client`: Route later calls to one client.
+- `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`.
 
 ## Inspection and search
 
@@ -24,16 +23,16 @@ Do not use `execute` plus `print` as a substitute for returned data.
 - `search-instances`: Find instances with `QueryDescendants` selectors. Prefer this over retrieving descendants and filtering them afterward.
 - `script-grep`: Search decompiled scripts by exact text or regex.
 - `get-script-content`: Read one script or a focused source range.
-- `get-console-output`: Read recent developer-console logs.
+- `get-console-output`: Read the console of the game and what executed code printed; narrow it with `level`, `sinceSeconds` and `filter`.
 - `get-data-by-code`: Run a small Luau probe and return serialized raw values. The code must `return` its result.
 
 ## Execution and interaction
 
-- `execute`: Run Luau for an intentional side effect; it reports compile and early runtime errors, not values.
+- `execute`: Run Luau for an intentional side effect; it reports compile errors, early runtime errors and printed lines, not values.
 - `wait-for-condition`: Wait until a read-only check becomes true instead of polling.
 - `execute-file`: Run a local `.luau` or `.lua` file for an intentional side effect.
-- `click-button`: Fire signals on a Roblox `GuiButton`.
-- `type-text-box`: Enter text into a Roblox `TextBox`.
+- `click-button`: Left-click a Roblox `GuiButton`. With no listener nothing reacts, so look for another button.
+- `type-text-box`: Put text into a Roblox `TextBox`.
 
 ## Remote inspection
 

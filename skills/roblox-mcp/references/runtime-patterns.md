@@ -15,7 +15,7 @@ return {
 }
 ```
 
-Return raw strings, numbers, booleans, arrays, and small dictionaries. The connector serializes them. Do not call `HttpService:JSONEncode`, return whole instances, or return large/unbounded tables.
+Return raw strings, numbers, booleans, arrays, small dictionaries and instances. The connector writes them exactly; an instance becomes its class and path. Do not call `HttpService:JSONEncode` or return large/unbounded tables.
 
 Use `execute` or `execute-file` only when the primary purpose is a side effect:
 
@@ -23,7 +23,7 @@ Use `execute` or `execute-file` only when the primary purpose is a side effect:
 workspace.CurrentCamera.FieldOfView = 90
 ```
 
-Execution is scheduled, not proof of success. Follow it with a specialized inspection tool or a small `get-data-by-code` probe. A console read is appropriate only when logs themselves are the evidence.
+A result without an error is no proof of the effect. Follow it with a specialized inspection tool or a small `get-data-by-code` probe. A console read is appropriate only when logs themselves are the evidence.
 
 ## Filter garbage-collected values with `filtergc`
 

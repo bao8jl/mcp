@@ -1,4 +1,5 @@
 return function(dependencies)
+local Encode = require("../utils/encode")
 local ScriptMappingPipeline = dependencies.ScriptMappingPipeline
 local HttpService = dependencies.HttpService
 local BridgeURL = dependencies.BridgeURL
@@ -218,7 +219,8 @@ local function TryBuiltInDecompile(script)
         return nil, latencyMs, "Built-in decompile returned no source.", false
     end
 
-    return StripDecompilerBanner(source), latencyMs
+    -- Strings of the script can hold any bytes, but JSON only carries UTF-8.
+    return Encode.clean(StripDecompilerBanner(source)), latencyMs
 end
 
 local function IsActiveMappingContext(generation, clientId)

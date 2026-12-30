@@ -40,15 +40,15 @@ local CobaltURL = "https://gitlab.com/upio/cobalt/-/releases/permalink/latest/do
                 table.insert(found, { side = side, log = log, calls = #log.Calls })
             end
         end
-        if #found == 0 then return "0 remotes." end
+        if #found == 0 then return "0 found." end
         table.sort(found, function(left, right) return left.calls > right.calls end)
 
-        local lines = { #found .. " remotes" .. (if #found > limit then ", the " .. limit .. " with most calls:" else ":") }
+        local lines = { #found .. " found" .. (if #found > limit then ", the " .. limit .. " with most calls:" else ":") }
         for index = 1, math.min(limit, #found) do
             local side, log, calls = found[index].side, found[index].log, found[index].calls
             local class = log.Instance.ClassName
             local method = log.Method or ((shared.FunctionForClasses or {})[side] or {})[class] or ""
-            table.insert(lines, side .. " " .. log.Instance:GetFullName() .. " [" .. class .. "] " .. method .. ", " .. calls .. " calls"
+            table.insert(lines, side .. " " .. log.Instance:GetFullName() .. " [" .. class .. "] " .. method .. " x" .. calls
                 .. (if log.Blocked then ", blocked" else "") .. (if log.Ignored then ", ignored" else ""))
             for number = math.max(1, calls - callsShown + 1), calls do
                 table.insert(lines, DescribeCall(number, log.Calls[number]))

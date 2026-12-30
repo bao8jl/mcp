@@ -135,11 +135,11 @@ local spy = { shared = { Logs = { Outgoing = logs, Incoming = {} } } }
 function getgenv() return { Cobalt = spy } end
 same(
     call("remote-spy", { operation = "list", limit = 2, summaryOnly = true, direction = "Both" }),
-    "30 remotes, the 2 with most calls:\nOutgoing Remote30 [RemoteEvent] FireServer, 30 calls, blocked\nOutgoing Remote29 [RemoteEvent] FireServer, 29 calls"
+    "30 found, the 2 with most calls:\nOutgoing Remote30 [RemoteEvent] FireServer x30, blocked\nOutgoing Remote29 [RemoteEvent] FireServer x29"
 )
 same(
     call("remote-spy", { operation = "list", limit = 5, nameFilter = "remote2", maxCallsPerRemote = 1, direction = "Outgoing" }):match("^(.-\n.-\n.-)\n"),
-    '11 remotes, the 5 with most calls:\nOutgoing Remote29 [RemoteEvent] FireServer, 29 calls\n  29. from Shop.Buy:12: "a", 29'
+    '11 found, the 5 with most calls:\nOutgoing Remote29 [RemoteEvent] FireServer x29\n  29. from Shop.Buy:12: "a", 29'
 )
 for _, operation in { "block", "block", "unblock" } do
     local wanted = tostring(operation == "block")

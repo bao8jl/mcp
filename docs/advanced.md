@@ -43,6 +43,12 @@ Set these in Roblox **before** running the connector:
 | `getgenv().MCP_FailedScriptResyncInterval` | `30` | Seconds before the first failed-script resync; repeated failures back off to five minutes |
 | `getgenv().MCP_FailedScriptResyncBatchSize` | `8` | Maximum failed scripts queued by one periodic resync tick |
 
+To load a changed connector without joining again, run this in the game, for example with `execute`. It takes over from the running one and keeps the client id:
+
+```lua
+getgenv().MCP_Loaded = false loadstring(game:HttpGet("http://localhost:16384/script.luau"))()
+```
+
 Failed script mappings are retried automatically in bounded batches. A resync prioritizes the provider that the original attempt actually reached, then uses the configured provider order as fallback.
 
 The connector supports two transport modes:
@@ -51,7 +57,7 @@ The connector supports two transport modes:
 
 ## Dashboard
 
-A live status dashboard is available at `http://localhost:16384/` when the server is running. It shows connected clients, server role, and uptime.
+A live status dashboard is available at `http://localhost:16384/` when the server is running. It shows connected clients and uptime.
 
 Under **Settings → Decompiler fallbacks**, choose **Add provider → Custom provider** to add an HTTP decompiler to the fallback chain. You can add multiple custom providers; each keeps an independent workflow, fallback position, endpoint, authentication, headers, timeout, and health state. The custom-provider editor uses a pannable, zoomable node canvas: add blocks, drag them into place, and connect their ports to define the bytecode-to-source path. Bytecode and Source are permanent boundary blocks. Use Set Variable to name the current raw or base64 value, then reference it in the Request headers or body with `{{variable_name}}`; the optional API key is available as `{{api_key}}`. Type `{{` for autocomplete, use the arrow keys to choose a variable, and press Enter or Tab to insert it. Undo and redo are available from the toolbar or with Command/Ctrl+Z, Command/Ctrl+Shift+Z, and Ctrl+Y. The Request response port can connect directly to Source for plain text or through Parse JSON for a configurable dot-path field.
 

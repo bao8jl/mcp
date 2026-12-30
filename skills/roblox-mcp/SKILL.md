@@ -15,12 +15,13 @@ Apply these defaults unless the task meets an exception in [references/runtime-p
 2. Use `search-instances` for filtered instance discovery. It runs `QueryDescendants`; do not fetch every descendant and filter it manually.
 3. In custom Luau, use `QueryDescendants` for selector-expressible instance filters instead of a `GetDescendants()` scan.
 4. Use `filtergc` for garbage-collector searches instead of iterating `getgc`.
-5. Use `get-data-by-code` when the task needs values returned from Luau. Return compact raw Lua values; do not print data through `execute` or JSON-encode it manually.
-6. Use `execute` or `execute-file` only for intentional side effects or code that does not need to return data. Verify the effect with a focused read.
+5. Use `get-data-by-code` when the task needs values returned from Luau. Return compact raw Lua values, instances included; do not JSON-encode them.
+6. Use `execute` or `execute-file` only for intentional side effects or code that does not need to return data. Errors and printed lines of the first `waitSeconds` come back with the result. Verify the effect with a focused read.
+7. Pass paths to the tools as they were shown, for example `Players.Name.PlayerGui.Main.Buy Now`. A wrong path is answered with the children that exist.
 
 ## Operating workflow
 
-1. Select the client. Call `list-clients` when the target is unclear or multiple clients may exist, then call `set-active-client` if needed.
+1. Select the client. Call `list-clients` when the target is unclear or multiple clients may exist, then call `set-active-client` if needed. After a teleport, rejoin or crash call `wait-for-client`; with `open=true` it also starts Roblox. Never do that after a kick or ban: `[Roblox shows: ...]` in front of a result is the message on the screen.
 2. Narrow with the cheapest specialized tool:
    - Structure or instances: `search-instances`, or `get-descendants-tree` with `summaryOnly=true`.
    - Known text or identifier: `script-grep`.

@@ -1490,29 +1490,30 @@ UploadQueueMaxBytes=33554432,
 end end function a.m():typeof(__modImpl())local b=a.cache.m if not b then b={c=__modImpl()}a.cache.m=b end return b.c end end do local function __modImpl()
 
 return function(b)
-local c=b.ScriptMappingPipeline
-local d=b.HttpService
-local e=b.BridgeURL
-local f=b.StripDecompilerBanner
-local g=b.base64_encode
-local h=b.BuiltInDecompile
-local i=b.GetScriptHash
-local j=b.DecompilerAttemptState
-local k=b.PreparedScript
-local l=b.Concurrency
-local m=256
-local n=2
-local o=3
-local p=8
-local q=65
-local r=1024
-local s={
+local c=a.a()
+local d=b.ScriptMappingPipeline
+local e=b.HttpService
+local f=b.BridgeURL
+local g=b.StripDecompilerBanner
+local h=b.base64_encode
+local i=b.BuiltInDecompile
+local j=b.GetScriptHash
+local k=b.DecompilerAttemptState
+local l=b.PreparedScript
+local m=b.Concurrency
+local n=256
+local o=2
+local p=3
+local q=8
+local r=65
+local s=1024
+local t={
 providerId=nil,
 expiresAt=0,
 refreshToken=nil,
 blockedBuiltinUntil=0,
 }
-local t={
+local u={
 startedAt=nil,
 lastAt=nil,
 samples=0,
@@ -1520,159 +1521,159 @@ lastReportAt=0,
 revision=0,
 }
 
-local function RunWithTimeout(u,v)
-local w=false
+local function RunWithTimeout(v,w)
 local x=false
-local y
+local y=false
+local z
 
-local z=task.spawn(function()
-x,y=pcall(v)
-w=true
+local A=task.spawn(function()
+y,z=pcall(w)
+x=true
 end)
 
-local A=os.clock()+u
-while not w and os.clock()<A do
+local B=os.clock()+v
+while not x and os.clock()<B do
 task.wait(0.05)
 end
 
-if not w then
-pcall(task.cancel,z)
-return false,"Timed out after "..tostring(u).."s."
-end
-
 if not x then
-return false,y
+pcall(task.cancel,A)
+return false,"Timed out after "..tostring(v).."s."
 end
 
-return true,y
+if not y then
+return false,z
 end
 
-local function IsUnusableDecompiledSource(u)
-if type(u)~="string"then
+return true,z
+end
+
+local function IsUnusableDecompiledSource(v)
+if type(v)~="string"then
 return true
 end
 
-local v=string.find(u,"%S")
-if not v then
+local w=string.find(v,"%S")
+if not w then
 return true
 end
 
-local w=v+r-1
-local x=string.lower(string.sub(u,v,w))
+local x=w+s-1
+local y=string.lower(string.sub(v,w,x))
 
-if string.find(x,"failed to decompile",1,true)then
+if string.find(y,"failed to decompile",1,true)then
 return true
 end
 
-if string.find(x,"decompiler server not active",1,true)then
+if string.find(y,"decompiler server not active",1,true)then
 return true
 end
 
-if string.find(x,"decompiler is not active",1,true)then
+if string.find(y,"decompiler is not active",1,true)then
 return true
 end
 
 return false
 end
 
-local function RememberScriptSourceForHash(u,v)
-if type(u)~="string"or u==""then return false end
-if IsUnusableDecompiledSource(v)then return false end
+local function RememberScriptSourceForHash(v,w)
+if type(v)~="string"or v==""then return false end
+if IsUnusableDecompiledSource(w)then return false end
 
-c.sourceCacheByHash[u]=v
-c.sourceCacheCheckedByHash[u]=true
+d.sourceCacheByHash[v]=w
+d.sourceCacheCheckedByHash[v]=true
 return true
 end
 
-local function ReadScriptHash(u)
-if type(i)~="function"then return nil end
+local function ReadScriptHash(v)
+if type(j)~="function"then return nil end
 
-local v,w=RunWithTimeout(n,function()
-return i(u)
+local w,x=RunWithTimeout(o,function()
+return j(v)
 end)
 
-if not v or type(w)~="string"or w==""then
+if not w or type(x)~="string"or x==""then
 return nil
 end
 
-return w
+return x
 end
 
-local function GetScriptHashForInstance(u)
-local v=u:GetDebugId()
-if c.scriptHashByDebugId[v]~=nil then
-return c.scriptHashByDebugId[v]or nil
+local function GetScriptHashForInstance(v)
+local w=v:GetDebugId()
+if d.scriptHashByDebugId[w]~=nil then
+return d.scriptHashByDebugId[w]or nil
 end
 
-local w=ReadScriptHash(u)
-c.scriptHashByDebugId[v]=w or false
-return w
+local x=ReadScriptHash(v)
+d.scriptHashByDebugId[w]=x or false
+return x
 end
 
-local function FetchCachedScriptSourceBatch(u,v)
-if#v==0 then return true end
+local function FetchCachedScriptSourceBatch(v,w)
+if#w==0 then return true end
 
-local w,x=pcall(request,{
-Url="http://"..e.."/script-source-cache",
+local x,y=pcall(request,{
+Url="http://"..f.."/script-source-cache",
 Method="POST",
 Headers={
 ["Content-Type"]="application/json",Accept=
 "application/json",
 },
-Body=d:JSONEncode{
-clientId=u,
-hashes=v,
+Body=e:JSONEncode{
+clientId=v,
+hashes=w,
 },
 })
 
-if not w or type(x)~="table"or x.StatusCode~=200 or type(x.Body)~="string"then
+if not x or type(y)~="table"or y.StatusCode~=200 or type(y.Body)~="string"then
 return false
 end
 
-local y,z=pcall(function()
-return d:JSONDecode(x.Body)
+local z,A=pcall(function()
+return e:JSONDecode(y.Body)
 end)
-if not y or type(z)~="table"or type(z.sources)~="table"then
+if not z or type(A)~="table"or type(A.sources)~="table"then
 return false
 end
 
-for A,B in ipairs(z.sources)do
-if type(B)=="table"then
-RememberScriptSourceForHash(B.scriptHash,B.source)
+for B,C in ipairs(A.sources)do
+if type(C)=="table"then
+RememberScriptSourceForHash(C.scriptHash,C.source)
 end
 end
 
 return true
 end
 
-local function FetchCachedScriptSources(u,v)
+local function FetchCachedScriptSources(v,w)
 if type(request)~="function"then return end
-if type(u)~="string"or u==""then return end
-if type(v)~="table"then return end
+if type(v)~="string"or v==""then return end
+if type(w)~="table"then return end
 
-local w={}
 local x={}
+local y={}
 local function flush()
-local y=FetchCachedScriptSourceBatch(u,w)
-if y then
-for z,A in w do
-c.sourceCacheCheckedByHash[A]=true
+local z=FetchCachedScriptSourceBatch(v,x)
+if z then
+for A,B in x do
+d.sourceCacheCheckedByHash[B]=true
 end
 end
-table.clear(w)
+table.clear(x)
 end
 
-for y,z in ipairs(v)do
+for z,A in ipairs(w)do
 if(
-type(z)=="string"and
-z~=""and
-not c.sourceCacheByHash[z]and
-not c.sourceCacheCheckedByHash[z]and
-not x[z]
+type(A)=="string"and
+A~=""and
+not d.sourceCacheByHash[A]and
+not d.sourceCacheCheckedByHash[A]and
+not y[A]
 )then
-x[z]=true
-table.insert(w,z)
-if#w>=m then
+y[A]=true
+table.insert(x,A)
+if#x>=n then
 flush()
 end
 end
@@ -1681,420 +1682,421 @@ end
 flush()
 end
 
-local function ReadScriptBytecode(u)
-local v,w=RunWithTimeout(o,function()
-return getscriptbytecode(u)
+local function ReadScriptBytecode(v)
+local w,x=RunWithTimeout(p,function()
+return getscriptbytecode(v)
 end)
-if not v or w==nil then
-return false,w or"Failed to read script bytecode."
+if not w or x==nil then
+return false,x or"Failed to read script bytecode."
 end
-return true,w
+return true,x
 end
 
-local function TryBuiltInDecompile(u)
-if type(h)~="function"then
+local function TryBuiltInDecompile(v)
+if type(i)~="function"then
 return nil,0,"Executor built-in decompile is unavailable.",false
 end
 
-local v=os.clock()
-local w,x=RunWithTimeout(p,function()
-return h(u)
+local w=os.clock()
+local x,y=RunWithTimeout(q,function()
+return i(v)
 end)
-local y=math.floor((os.clock()-v)*1000)
-if not w then
-local z=tostring(x or"Built-in decompile failed.")
-return nil,y,z,string.find(z,"Timed out",1,true)~=nil
+local z=math.floor((os.clock()-w)*1000)
+if not x then
+local A=tostring(y or"Built-in decompile failed.")
+return nil,z,A,string.find(A,"Timed out",1,true)~=nil
 end
-if type(x)~="string"or x==""or IsUnusableDecompiledSource(x)then
-return nil,y,"Built-in decompile returned no source.",false
-end
-
-return f(x),y
+if type(y)~="string"or y==""or IsUnusableDecompiledSource(y)then
+return nil,z,"Built-in decompile returned no source.",false
 end
 
-local function IsActiveMappingContext(u,v)
+
+return c.clean(g(y)),z
+end
+
+local function IsActiveMappingContext(v,w)
 return(
-u==c.generation and
-v~=nil and
-v==c.clientId
+v==d.generation and
+w~=nil and
+w==d.clientId
 )
 end
 
-local function RefreshDecompilerPlan(u,v,w)
-v=v or c.generation
-w=w or c.clientId
-if not IsActiveMappingContext(v,w)then return nil end
-local x=os.clock()
-if not u and s.expiresAt>x then
-return s.providerId
+local function RefreshDecompilerPlan(v,w,x)
+w=w or d.generation
+x=x or d.clientId
+if not IsActiveMappingContext(w,x)then return nil end
+local y=os.clock()
+if not v and t.expiresAt>y then
+return t.providerId
 end
-if s.refreshToken then
-local y=x+2
-repeat task.wait()until not s.refreshToken or os.clock()>=y
-return s.providerId
+if t.refreshToken then
+local z=y+2
+repeat task.wait()until not t.refreshToken or os.clock()>=z
+return t.providerId
 end
 if type(request)~="function"then return nil end
 
-local y={}
-s.refreshToken=y
+local z={}
+t.refreshToken=z
 
-local z,A=RunWithTimeout(5,function()
+local A,B=RunWithTimeout(5,function()
 return request{
-Url="http://"..e.."/decompile-plan?clientId="..d:UrlEncode(w),
+Url="http://"..f.."/decompile-plan?clientId="..e:UrlEncode(x),
 Method="GET",
 Headers={Accept=
 "application/json",
 },
 }
 end)
-if s.refreshToken~=y then return nil end
-s.refreshToken=nil
-if not IsActiveMappingContext(v,w)then return nil end
-if not z or type(A)~="table"or A.StatusCode~=200 or type(A.Body)~="string"then
-s.providerId=nil
-s.expiresAt=x+0.25
+if t.refreshToken~=z then return nil end
+t.refreshToken=nil
+if not IsActiveMappingContext(w,x)then return nil end
+if not A or type(B)~="table"or B.StatusCode~=200 or type(B.Body)~="string"then
+t.providerId=nil
+t.expiresAt=y+0.25
 return nil
 end
 
-local B,C=pcall(function()
-return d:JSONDecode(A.Body)
+local C,D=pcall(function()
+return e:JSONDecode(B.Body)
 end)
-if not B or type(C)~="table"then
-s.providerId=nil
-s.expiresAt=x+0.25
+if not C or type(D)~="table"then
+t.providerId=nil
+t.expiresAt=y+0.25
 return nil
 end
 
-s.providerId=if type(C.providerId)=="string"then C.providerId else nil
-local D=math.max(0.25,math.min((tonumber(C.ttlMs)or 1000)/1000,5))
-s.expiresAt=os.clock()+D
-return s.providerId
+t.providerId=if type(D.providerId)=="string"then D.providerId else nil
+local E=math.max(0.25,math.min((tonumber(D.ttlMs)or 1000)/1000,5))
+t.expiresAt=os.clock()+E
+return t.providerId
 end
 
-local function ShouldUseDirectBuiltIn(u,v,w)
-if u~="builtin"then return false end
-if s.blockedBuiltinUntil>os.clock()then return false end
-return type(h)=="function"and RefreshDecompilerPlan(false,v,w)=="builtin"
+local function ShouldUseDirectBuiltIn(v,w,x)
+if v~="builtin"then return false end
+if t.blockedBuiltinUntil>os.clock()then return false end
+return type(i)=="function"and RefreshDecompilerPlan(false,w,x)=="builtin"
 end
 
-local function PostBuiltInObservation(u,v,w)
-if not IsActiveMappingContext(v,w)then return end
-local x=c.session
-if not x then return end
-t.revision+=1
-u.clientId=w
-u.providerId="builtin"
-u.observationSessionId=x.id
-u.observationSessionStartedAt=x.startedAt
-u.observationRevision=t.revision
-u.beginObservationSession=true
+local function PostBuiltInObservation(v,w,x)
+if not IsActiveMappingContext(w,x)then return end
+local y=d.session
+if not y then return end
+u.revision+=1
+v.clientId=x
+v.providerId="builtin"
+v.observationSessionId=y.id
+v.observationSessionStartedAt=y.startedAt
+v.observationRevision=u.revision
+v.beginObservationSession=true
 task.defer(function()
-if not IsActiveMappingContext(v,w)then return end
+if not IsActiveMappingContext(w,x)then return end
 pcall(request,{
-Url="http://"..e.."/decompiler-observations",
+Url="http://"..f.."/decompiler-observations",
 Method="POST",
 Headers={
 ["Content-Type"]="application/json",Accept=
 "application/json",
 },
-Body=d:JSONEncode(u),
+Body=e:JSONEncode(v),
 })
 end)
 end
 
-local function ReportBuiltInDecompileSuccess(u,v,w)
-if not IsActiveMappingContext(v,w)then return end
-local x=os.clock()
-if t.lastAt==nil or x-t.lastAt>2 then
-t.startedAt=x
-t.samples=0
+local function ReportBuiltInDecompileSuccess(v,w,x)
+if not IsActiveMappingContext(w,x)then return end
+local y=os.clock()
+if u.lastAt==nil or y-u.lastAt>2 then
+u.startedAt=y
+u.samples=0
 end
 
-t.lastAt=x
-t.startedAt=t.startedAt or x
-t.samples+=1
-if x-t.startedAt<0.25 then return end
-if x-t.lastReportAt<0.5 then return end
-t.lastReportAt=x
+u.lastAt=y
+u.startedAt=u.startedAt or y
+u.samples+=1
+if y-u.startedAt<0.25 then return end
+if y-u.lastReportAt<0.5 then return end
+u.lastReportAt=y
 
-local y=math.max(0.001,x-t.startedAt)
-PostBuiltInObservation({
-latencyMs=u,
-successCount=t.samples,
-throughputPerSecond=t.samples/y,
-throughputWindowMs=y*1000,
-throughputSamples=t.samples,
-},v,w)
-end
-
-local function ReportBuiltInDecompileFailure(u,v,w,x,y)
-if not IsActiveMappingContext(x,y)then return end
-s.providerId=nil
-s.expiresAt=0
-s.blockedBuiltinUntil=os.clock()+5
-if w==true then l:Reduce()end
+local z=math.max(0.001,y-u.startedAt)
 PostBuiltInObservation({
 latencyMs=v,
-errorMessage=tostring(u or"Built-in decompile failed."),
-timedOut=w==true,
-},x,y)
+successCount=u.samples,
+throughputPerSecond=u.samples/z,
+throughputWindowMs=z*1000,
+throughputSamples=u.samples,
+},w,x)
 end
 
-local function RequestServerDecompile(u,v,w,x)
+local function ReportBuiltInDecompileFailure(v,w,x,y,z)
+if not IsActiveMappingContext(y,z)then return end
+t.providerId=nil
+t.expiresAt=0
+t.blockedBuiltinUntil=os.clock()+5
+if x==true then m:Reduce()end
+PostBuiltInObservation({
+latencyMs=w,
+errorMessage=tostring(v or"Built-in decompile failed."),
+timedOut=x==true,
+},y,z)
+end
+
+local function RequestServerDecompile(v,w,x,y)
 if type(request)~="function"then
 return nil,"request function is unavailable"
 end
 
-v=if type(v)=="table"then v else{}
-local y={
-clientId=x,
-bytecode=g(u),
-builtinAvailable=type(h)=="function",
+w=if type(w)=="table"then w else{}
+local z={
+clientId=y,
+bytecode=h(v),
+builtinAvailable=type(i)=="function",
 }
-if type(v.builtinSource)=="string"then
-y.builtinSource=v.builtinSource
+if type(w.builtinSource)=="string"then
+z.builtinSource=w.builtinSource
 end
-if type(v.builtinLatencyMs)=="number"then
-y.builtinLatencyMs=v.builtinLatencyMs
+if type(w.builtinLatencyMs)=="number"then
+z.builtinLatencyMs=w.builtinLatencyMs
 end
-if type(v.requestedProvider)=="string"then
-y.requestedProvider=v.requestedProvider
+if type(w.requestedProvider)=="string"then
+z.requestedProvider=w.requestedProvider
 end
-if type(v.disabledProviders)=="table"then
-y.disabledProviders=v.disabledProviders
+if type(w.disabledProviders)=="table"then
+z.disabledProviders=w.disabledProviders
 end
 
-local z,A=RunWithTimeout(q,function()
+local A,B=RunWithTimeout(r,function()
 return request{
-Url="http://"..e.."/decompile",
+Url="http://"..f.."/decompile",
 Method="POST",
 Headers={
 ["Content-Type"]="application/json",Accept=
 "application/json",
 },
-Body=d:JSONEncode(y),
+Body=e:JSONEncode(z),
 }
 end)
-if not z then
-return nil,tostring(A)
+if not A then
+return nil,tostring(B)
 end
 
-if type(A)~="table"or type(A.Body)~="string"then
+if type(B)~="table"or type(B.Body)~="string"then
 return nil,"Decompile server returned no response body."
 end
 
-local B,C=pcall(function()
-return d:JSONDecode(A.Body)
+local C,D=pcall(function()
+return e:JSONDecode(B.Body)
 end)
-if not B or type(C)~="table"then
+if not C or type(D)~="table"then
 return nil,"Decompile server returned invalid JSON."
 end
 
-local D
-if type(C.attemptedProviders)=="table"and type(C.attemptedProviders[1])=="string"then
-D=C.attemptedProviders[1]
+local E
+if type(D.attemptedProviders)=="table"and type(D.attemptedProviders[1])=="string"then
+E=D.attemptedProviders[1]
 end
 
-if C.ok==true and type(C.source)=="string"and C.source~=""then
-if IsUnusableDecompiledSource(C.source)then
-return nil,C.source,false,D
+if D.ok==true and type(D.source)=="string"and D.source~=""then
+if IsUnusableDecompiledSource(D.source)then
+return nil,D.source,false,E
 end
-return f(C.source),nil,false,D
+return g(D.source),nil,false,E
 end
-if C.needsBuiltin==true and C.providerId=="builtin"then
-return nil,nil,true,D
-end
-
-if type(C.error)=="string"and C.error~=""then
-return nil,C.error,false,D
-end
-if type(C.attempts)=="table"then
-return nil,table.concat(C.attempts,"\n\n"),false,D
+if D.needsBuiltin==true and D.providerId=="builtin"then
+return nil,nil,true,E
 end
 
-return nil,"Decompile server failed without a detailed error.",false,D
+if type(D.error)=="string"and D.error~=""then
+return nil,D.error,false,E
+end
+if type(D.attempts)=="table"then
+return nil,table.concat(D.attempts,"\n\n"),false,E
 end
 
-local function PrepareScriptForMapping(u,v,w,x,y)
-w=w or c.generation
-x=x or c.clientId
-local z=u:GetDebugId()
-local A=GetScriptHashForInstance(u)
-if v and A then
-FetchCachedScriptSources(x,{A})
+return nil,"Decompile server failed without a detailed error.",false,E
 end
 
-local B=A and c.sourceCacheByHash[A]or nil
-if B then
-if IsUnusableDecompiledSource(B)then
-c.sourceCacheByHash[A]=nil
-else
-return{
-debugId=z,
-scriptHash=A,
-source=B,
-}
-end
+local function PrepareScriptForMapping(v,w,x,y,z)
+x=x or d.generation
+y=y or d.clientId
+local A=v:GetDebugId()
+local B=GetScriptHashForInstance(v)
+if w and B then
+FetchCachedScriptSources(y,{B})
 end
 
-local C=RefreshDecompilerPlan(false,w,x)
-local D=y or C
-local E=y=="builtin"
-if E or ShouldUseDirectBuiltIn(D,w,x)then
-return{
-debugId=z,
-scriptHash=A,
-retryProviderId=y,
-useDirectBuiltin=true,
-forceDirectBuiltinRetry=E,
-}
-end
-
-local F,G=ReadScriptBytecode(u)
-if not F then
-return nil,G
-end
-
-return{
-debugId=z,
-scriptHash=A,
-bytecode=G,
-retryProviderId=y,
-}
-end
-
-local function BuildServerOptions(u,v)
-local w={}
-if type(u.retryProviderId)=="string"then
-w.requestedProvider=u.retryProviderId
-end
-if type(v)=="table"then
-for x,y in v do
-w[x]=y
-end
-end
-return if next(w)==nil then nil else w
-end
-
-local function TakeRetryServerOptions(u,v)
-local w=BuildServerOptions(u,v)
-u.retryProviderId=nil
-return w
-end
-
-local function DecompileScriptSource(u,v,w,x)
-w=w or c.generation
-x=x or c.clientId
-local y
-if not v then
-v,y=PrepareScriptForMapping(u,true,w,x)
-end
-if not v then
-return nil,y or"Failed to prepare script for decompile.",nil,nil
-end
-
-if type(v.source)=="string"and v.source~=""then
-return v.source,nil,v.scriptHash,v
-end
-if v.useDirectBuiltin==true then
-local z=v.forceDirectBuiltinRetry==true or
-j.CanAttemptBuiltIn(
-v,
-s.blockedBuiltinUntil,
-os.clock()
-)
-if z then
-v.retryProviderId=nil
-v.forceDirectBuiltinRetry=nil
-v.initialProviderId=v.initialProviderId or"builtin"
-j.MarkBuiltInAttempted(v)
-local A,B,C,D=TryBuiltInDecompile(u)
-if A then
-ReportBuiltInDecompileSuccess(B,w,x)
-if v.scriptHash then
-RememberScriptSourceForHash(v.scriptHash,A)
-end
-return A,nil,v.scriptHash,v
-end
-
-j.DisableBuiltIn(v)
-ReportBuiltInDecompileFailure(C,B,D,w,x)
-end
-local A,B=k.MaterializeServerFallback(v,function()
-return ReadScriptBytecode(u)
-end)
-if not A then
-return nil,B,v.scriptHash,v
-end
-end
-
-if type(v.bytecode)~="string"then
-return nil,"Prepared script is missing bytecode.",v.scriptHash,v
-end
-
-local z=TakeRetryServerOptions(
-v,
-if v.builtinDisabled==true then{disabledProviders={"builtin"}}else nil
-)
-local A,B,C,D=RequestServerDecompile(
-v.bytecode,
-z,
-w,
-x
-)
-if not v.initialProviderId and type(D)=="string"then
-v.initialProviderId=D
-end
+local C=B and d.sourceCacheByHash[B]or nil
 if C then
-local E=j.CanAttemptBuiltIn(
-v,
-s.blockedBuiltinUntil,
-os.clock()
-)
-if E then
-j.MarkBuiltInAttempted(v)
-local F,G,H,I=TryBuiltInDecompile(u)
-if F then
-ReportBuiltInDecompileSuccess(G,w,x)
-A,B=RequestServerDecompile(v.bytecode,BuildServerOptions(v,{
-requestedProvider="builtin",
-builtinSource=F,
-builtinLatencyMs=G,
-}),w,x)
+if IsUnusableDecompiledSource(C)then
+d.sourceCacheByHash[B]=nil
 else
-j.DisableBuiltIn(v)
-ReportBuiltInDecompileFailure(H,G,I,w,x)
-A,B=RequestServerDecompile(v.bytecode,BuildServerOptions(v,{
-disabledProviders={"builtin"},
-}),w,x)
+return{
+debugId=A,
+scriptHash=B,
+source=C,
+}
 end
-else
-j.DisableBuiltIn(v)
-A,B=RequestServerDecompile(v.bytecode,BuildServerOptions(v,{
-disabledProviders={"builtin"},
-}),w,x)
-end
-end
-if not A then
-return nil,B,v.scriptHash,v
 end
 
-if v.scriptHash then
-RememberScriptSourceForHash(v.scriptHash,A)
+local D=RefreshDecompilerPlan(false,x,y)
+local E=z or D
+local F=z=="builtin"
+if F or ShouldUseDirectBuiltIn(E,x,y)then
+return{
+debugId=A,
+scriptHash=B,
+retryProviderId=z,
+useDirectBuiltin=true,
+forceDirectBuiltinRetry=F,
+}
 end
-return A,nil,v.scriptHash,v
+
+local G,H=ReadScriptBytecode(v)
+if not G then
+return nil,H
+end
+
+return{
+debugId=A,
+scriptHash=B,
+bytecode=H,
+retryProviderId=z,
+}
+end
+
+local function BuildServerOptions(v,w)
+local x={}
+if type(v.retryProviderId)=="string"then
+x.requestedProvider=v.retryProviderId
+end
+if type(w)=="table"then
+for y,z in w do
+x[y]=z
+end
+end
+return if next(x)==nil then nil else x
+end
+
+local function TakeRetryServerOptions(v,w)
+local x=BuildServerOptions(v,w)
+v.retryProviderId=nil
+return x
+end
+
+local function DecompileScriptSource(v,w,x,y)
+x=x or d.generation
+y=y or d.clientId
+local z
+if not w then
+w,z=PrepareScriptForMapping(v,true,x,y)
+end
+if not w then
+return nil,z or"Failed to prepare script for decompile.",nil,nil
+end
+
+if type(w.source)=="string"and w.source~=""then
+return w.source,nil,w.scriptHash,w
+end
+if w.useDirectBuiltin==true then
+local A=w.forceDirectBuiltinRetry==true or
+k.CanAttemptBuiltIn(
+w,
+t.blockedBuiltinUntil,
+os.clock()
+)
+if A then
+w.retryProviderId=nil
+w.forceDirectBuiltinRetry=nil
+w.initialProviderId=w.initialProviderId or"builtin"
+k.MarkBuiltInAttempted(w)
+local B,C,D,E=TryBuiltInDecompile(v)
+if B then
+ReportBuiltInDecompileSuccess(C,x,y)
+if w.scriptHash then
+RememberScriptSourceForHash(w.scriptHash,B)
+end
+return B,nil,w.scriptHash,w
+end
+
+k.DisableBuiltIn(w)
+ReportBuiltInDecompileFailure(D,C,E,x,y)
+end
+local B,C=l.MaterializeServerFallback(w,function()
+return ReadScriptBytecode(v)
+end)
+if not B then
+return nil,C,w.scriptHash,w
+end
+end
+
+if type(w.bytecode)~="string"then
+return nil,"Prepared script is missing bytecode.",w.scriptHash,w
+end
+
+local A=TakeRetryServerOptions(
+w,
+if w.builtinDisabled==true then{disabledProviders={"builtin"}}else nil
+)
+local B,C,D,E=RequestServerDecompile(
+w.bytecode,
+A,
+x,
+y
+)
+if not w.initialProviderId and type(E)=="string"then
+w.initialProviderId=E
+end
+if D then
+local F=k.CanAttemptBuiltIn(
+w,
+t.blockedBuiltinUntil,
+os.clock()
+)
+if F then
+k.MarkBuiltInAttempted(w)
+local G,H,I,J=TryBuiltInDecompile(v)
+if G then
+ReportBuiltInDecompileSuccess(H,x,y)
+B,C=RequestServerDecompile(w.bytecode,BuildServerOptions(w,{
+requestedProvider="builtin",
+builtinSource=G,
+builtinLatencyMs=H,
+}),x,y)
+else
+k.DisableBuiltIn(w)
+ReportBuiltInDecompileFailure(I,H,J,x,y)
+B,C=RequestServerDecompile(w.bytecode,BuildServerOptions(w,{
+disabledProviders={"builtin"},
+}),x,y)
+end
+else
+k.DisableBuiltIn(w)
+B,C=RequestServerDecompile(w.bytecode,BuildServerOptions(w,{
+disabledProviders={"builtin"},
+}),x,y)
+end
+end
+if not B then
+return nil,C,w.scriptHash,w
+end
+
+if w.scriptHash then
+RememberScriptSourceForHash(w.scriptHash,B)
+end
+return B,nil,w.scriptHash,w
 end
 
 local function ResetDecompilerClient()
-s.providerId=nil
-s.expiresAt=0
-s.refreshToken=nil
-s.blockedBuiltinUntil=0
-t.startedAt=nil
-t.lastAt=nil
-t.samples=0
-t.lastReportAt=0
-t.revision=0
+t.providerId=nil
+t.expiresAt=0
+t.refreshToken=nil
+t.blockedBuiltinUntil=0
+u.startedAt=nil
+u.lastAt=nil
+u.samples=0
+u.lastReportAt=0
+u.revision=0
 end
 
 return{
@@ -2109,437 +2111,438 @@ TakeRetryServerOptions=TakeRetryServerOptions,
 end end function a.n():typeof(__modImpl())local b=a.cache.n if not b then b={c=__modImpl()}a.cache.n=b end return b.c end end do local function __modImpl()
 
 return function(b)
-local c=b.ScriptMappingPipeline
-local d=b.WorkerPool
-local e=b.UploadSession
-local f=b.GenerateSessionGuid
-local g=b.CoreGui
-local h=b.CorePackages
-local i=b.ScriptContext
-local j=b.getnilinstances
-local k=b.WorkerCount
-local l=b.Concurrency
-local m=b.JobStatus
-local n=b.FailedResync
-local o=b.UploadClient
-local p=b.DecompilerClient
-local q=o.EnqueueScriptSourceUpload
-local r=o.IsScriptMappingTransportReady
-local s=o.ResetScriptSourceUploadQueue
-local t=p.DecompileScriptSource
-local u=p.FetchCachedScriptSources
-local v=p.GetScriptHashForInstance
-local w=p.PrepareScriptForMapping
-local x=p.RefreshDecompilerPlan
-local y=p.ResetDecompilerClient
-local z=4
-local A=8
-local B=256
-local C
+local c=a.a()
+local d=b.ScriptMappingPipeline
+local e=b.WorkerPool
+local f=b.UploadSession
+local g=b.GenerateSessionGuid
+local h=b.CoreGui
+local i=b.CorePackages
+local j=b.ScriptContext
+local k=b.getnilinstances
+local l=b.WorkerCount
+local m=b.Concurrency
+local n=b.JobStatus
+local o=b.FailedResync
+local p=b.UploadClient
+local q=b.DecompilerClient
+local r=p.EnqueueScriptSourceUpload
+local s=p.IsScriptMappingTransportReady
+local t=p.ResetScriptSourceUploadQueue
+local u=q.DecompileScriptSource
+local v=q.FetchCachedScriptSources
+local w=q.GetScriptHashForInstance
+local x=q.PrepareScriptForMapping
+local y=q.RefreshDecompilerPlan
+local z=q.ResetDecompilerClient
+local A=4
+local B=8
+local C=256
+local D
 
 local function PublishCurrentMappingStatus()
-m:Publish()
+n:Publish()
 end
 
-local function RemoveScriptFromMapping(D,E)
-local F=c.jobs[D]
-if E~=c.generation or not F or F.state=="removed"then return end
+local function RemoveScriptFromMapping(E,F)
+local G=d.jobs[E]
+if F~=d.generation or not G or G.state=="removed"then return end
 
-c.instances[D]=nil
-c:SetJobState(F,"removed")
-F.script=nil
-F.prepared=nil
-q{
+d.instances[E]=nil
+d:SetJobState(G,"removed")
+G.script=nil
+G.prepared=nil
+r{
 kind="remove",
-debugId=D,
-generation=E,
+debugId=E,
+generation=F,
 attempts=0,
 }
 end
 
-local function AttachScriptToMappingJob(D,E)
-D.script=E
-c.instances[D.debugId]=E
-if D.destroyingConnection then return end
-local F=D.generation
-D.destroyingConnection=E.Destroying:Once(function()
-RemoveScriptFromMapping(D.debugId,F)
+local function AttachScriptToMappingJob(E,F)
+E.script=F
+d.instances[E.debugId]=F
+if E.destroyingConnection then return end
+local G=E.generation
+E.destroyingConnection=F.Destroying:Once(function()
+RemoveScriptFromMapping(E.debugId,G)
 end)
 end
 
-local function TrackScriptForMapping(D)
-return c:TrackJob(D)~=nil
+local function TrackScriptForMapping(E)
+return d:TrackJob(E)~=nil
 end
 
-local function DeferScriptMappingUntilTransport(D,E,F,G)
-local H=G or D:GetDebugId()
-local I=c.jobs[H]
-if F~=c.generation or not I then return end
-if I.state=="mapped"or I.state=="failed"or I.state=="removed"then return end
-
-c:SetJobState(I,"deferred")
-AttachScriptToMappingJob(I,D)
-I.prepared=E
-end
-
-local function RetryScriptMapping(D,E,F,G,H)
-local I=H or D:GetDebugId()
-local J=c.jobs[I]
-if F~=c.generation or not J then return end
+local function DeferScriptMappingUntilTransport(E,F,G,H)
+local I=H or E:GetDebugId()
+local J=d.jobs[I]
+if G~=d.generation or not J then return end
 if J.state=="mapped"or J.state=="failed"or J.state=="removed"then return end
-if string.find(tostring(G),"Timed out",1,true)then
-l:Reduce()
+
+d:SetJobState(J,"deferred")
+AttachScriptToMappingJob(J,E)
+J.prepared=F
 end
 
-J.mappingAttempts=(J.mappingAttempts or 0)+1
-if J.mappingAttempts>=z then
-m:MarkFailed(I,G or"Failed to prepare or decompile script source.")
+local function RetryScriptMapping(E,F,G,H,I)
+local J=I or E:GetDebugId()
+local K=d.jobs[J]
+if G~=d.generation or not K then return end
+if K.state=="mapped"or K.state=="failed"or K.state=="removed"then return end
+if string.find(tostring(H),"Timed out",1,true)then
+m:Reduce()
+end
+
+K.mappingAttempts=(K.mappingAttempts or 0)+1
+if K.mappingAttempts>=A then
+n:MarkFailed(J,H or"Failed to prepare or decompile script source.")
 return
 end
 
-c:SetJobState(J,"queued")
-AttachScriptToMappingJob(J,D)
-J.prepared=E
-local K=math.min(2^math.max(0,J.mappingAttempts-1),A)
-task.delay(K,function()
-if F~=c.generation or J.generation~=F then return end
-if J.state~="queued"then return end
-if not r(c.clientId)then
-DeferScriptMappingUntilTransport(D,E,F,I)
+d:SetJobState(K,"queued")
+AttachScriptToMappingJob(K,E)
+K.prepared=F
+local L=math.min(2^math.max(0,K.mappingAttempts-1),B)
+task.delay(L,function()
+if G~=d.generation or K.generation~=G then return end
+if K.state~="queued"then return end
+if not s(d.clientId)then
+DeferScriptMappingUntilTransport(E,F,G,J)
 return
 end
 
-c.workers:QueueOperation(D,E,F,I)
+d.workers:QueueOperation(E,F,G,J)
 end)
 end
 
-local function QueueMappedScriptSource(D,E,F,G,H)
-local I=H or D:GetDebugId()
-local J=c.jobs[I]
-if not J then
-TrackScriptForMapping(I)
-J=c.jobs[I]
-elseif J.state=="failed"then
-TrackScriptForMapping(I)
-elseif J.state=="mapped"or J.state=="awaiting_upload"or J.state=="removed"then
+local function QueueMappedScriptSource(E,F,G,H,I)
+local J=I or E:GetDebugId()
+local K=d.jobs[J]
+if not K then
+TrackScriptForMapping(J)
+K=d.jobs[J]
+elseif K.state=="failed"then
+TrackScriptForMapping(J)
+elseif K.state=="mapped"or K.state=="awaiting_upload"or K.state=="removed"then
 return false
 end
 
-local K=D:GetFullName()
-AttachScriptToMappingJob(J,D)
+local L=c.clean(E:GetFullName())
+AttachScriptToMappingJob(K,E)
 
-c:SetJobState(J,"awaiting_upload")
-q{
+d:SetJobState(K,"awaiting_upload")
+r{
 kind="source",
-debugId=I,
-path=K,
-source=E,
-scriptHash=F,
+debugId=J,
+path=L,
+source=F,
+scriptHash=G,
 attempts=0,
-generation=G,
+generation=H,
 }
 return true
 end
 
-local function MapScriptSource(D,E,F,G)
-if F~=c.generation then return end
+local function MapScriptSource(E,F,G,H)
+if G~=d.generation then return end
 
-local H=G or D:GetDebugId()
-local I=c.jobs[H]
-if not I or I.state~="queued"then return end
-if not r(c.clientId)then
-DeferScriptMappingUntilTransport(D,E,F,H)
+local I=H or E:GetDebugId()
+local J=d.jobs[I]
+if not J or J.state~="queued"then return end
+if not s(d.clientId)then
+DeferScriptMappingUntilTransport(E,F,G,I)
 return
 end
-if not c:TryStartMapping(I)then return end
+if not d:TryStartMapping(J)then return end
 
-while c.upload.bytes>=o.UploadQueueMaxBytes do
-if F~=c.generation then return end
-if not r(c.clientId)then
-DeferScriptMappingUntilTransport(D,E,F,H)
+while d.upload.bytes>=p.UploadQueueMaxBytes do
+if G~=d.generation then return end
+if not s(d.clientId)then
+DeferScriptMappingUntilTransport(E,F,G,I)
 return
 end
 task.wait(0.05)
 end
 
-AttachScriptToMappingJob(I,D)
-local J=c.clientId
-if not E then
-local K
-E,K=w(
-D,
+AttachScriptToMappingJob(J,E)
+local K=d.clientId
+if not F then
+local L
+F,L=x(
+E,
 true,
-F,
-J,
-I.initialProviderId
+G,
+K,
+J.initialProviderId
 )
-if not E then
-RetryScriptMapping(D,nil,F,K,H)
+if not F then
+RetryScriptMapping(E,nil,G,L,I)
 return
 end
 end
-I.prepared=E
-local K,L,M,N=t(
-D,
+J.prepared=F
+local L,M,N,O=u(
 E,
 F,
-J
+G,
+K
 )
-I.prepared=N
-if not I.initialProviderId and N then
-I.initialProviderId=N.initialProviderId
+J.prepared=O
+if not J.initialProviderId and O then
+J.initialProviderId=O.initialProviderId
 end
-if not K then
-RetryScriptMapping(D,N,F,L,H)
+if not L then
+RetryScriptMapping(E,O,G,M,I)
 return
 end
-if F~=c.generation then return end
-if c.jobs[H]~=I then return end
-if I.state=="mapped"or I.state=="failed"or I.state=="removed"then return end
-I.mappingAttempts=0
-l:RecordSuccess()
+if G~=d.generation then return end
+if d.jobs[I]~=J then return end
+if J.state=="mapped"or J.state=="failed"or J.state=="removed"then return end
+J.mappingAttempts=0
+m:RecordSuccess()
 
-QueueMappedScriptSource(D,K,M,F,H)
+QueueMappedScriptSource(E,L,N,G,I)
 end
 
-C=function(D,E,F,G,H)
-if G~=c.generation or type(H)~="string"then return end
-RetryScriptMapping(E,F,G,tostring(D),H)
+D=function(E,F,G,H,I)
+if H~=d.generation or type(I)~="string"then return end
+RetryScriptMapping(F,G,H,tostring(E),I)
 end
 
-c.workers=d.new{
-MaxConcurrent=k,
+d.workers=e.new{
+MaxConcurrent=l,
 MainCallback=MapScriptSource,
-OnError=C,
+OnError=D,
 }
 
-local function GetScriptByDebugId(D)
-local E=c.instances[D]
-if E then
-return E
+local function GetScriptByDebugId(E)
+local F=d.instances[E]
+if F then
+return F
 end
 
-for F,G in game:QueryDescendants"LuaSourceContainer"do
-if G.ClassName=="Script"and G.RunContext~=Enum.RunContext.Client then continue end
-if G:GetDebugId()~=D then continue end
+for G,H in game:QueryDescendants"LuaSourceContainer"do
+if H.ClassName=="Script"and H.RunContext~=Enum.RunContext.Client then continue end
+if H:GetDebugId()~=E then continue end
 
-c.instances[D]=G
-return G
+d.instances[E]=H
+return H
 end
 
-for F,G in j()do
-if not G:IsA"LuaSourceContainer"then continue end
+for G,H in k()do
+if not H:IsA"LuaSourceContainer"then continue end
 
-if G.ClassName=="Script"and G.RunContext~=Enum.RunContext.Client then continue end
-if G:GetDebugId()~=D then continue end
+if H.ClassName=="Script"and H.RunContext~=Enum.RunContext.Client then continue end
+if H:GetDebugId()~=E then continue end
 
-c.instances[D]=G
-return G
+d.instances[E]=H
+return H
 end
 
 return nil
 end
 
 local function RetryFailedScripts()
-if not r(c.clientId)then return end
+if not s(d.clientId)then return end
 
-n:ProcessDue(function(D)
-local E=GetScriptByDebugId(D.debugId)
-if not E then
-n:Defer(D)
+o:ProcessDue(function(E)
+local F=GetScriptByDebugId(E.debugId)
+if not F then
+o:Defer(E)
 return
 end
-if not n:Claim(D)then return end
+if not o:Claim(E)then return end
 
-AttachScriptToMappingJob(D,E)
-c.workers:QueueOperation(
-E,
+AttachScriptToMappingJob(E,F)
+d.workers:QueueOperation(
+F,
 nil,
-D.generation,
-D.debugId
+E.generation,
+E.debugId
 )
-end,function(D,E)
-if D.state=="failed"then
-n:Defer(D)
+end,function(E,F)
+if E.state=="failed"then
+o:Defer(E)
 else
-m:MarkFailed(
-D.debugId,
-"Failed to run periodic resync: "..tostring(E)
+n:MarkFailed(
+E.debugId,
+"Failed to run periodic resync: "..tostring(F)
 )
 end
 end)
 end
 
 local function StartFailedScriptResync()
-n:Start(RetryFailedScripts)
+o:Start(RetryFailedScripts)
 end
 
-local function IsCandidateScriptForMapping(D)
-local E=(
-D.ClassName=="Script"and(
-D.RunContext==Enum.RunContext.Server or
-D.RunContext==Enum.RunContext.Legacy
-)
-)
-if E then return false end
-
+local function IsCandidateScriptForMapping(E)
 local F=(
-D.RobloxLocked or
-D:IsDescendantOf(g)or
-D:IsDescendantOf(h)or
-D:IsDescendantOf(i)
+E.ClassName=="Script"and(
+E.RunContext==Enum.RunContext.Server or
+E.RunContext==Enum.RunContext.Legacy
+)
 )
 if F then return false end
 
-local G=D:GetDebugId()
-if c.jobs[G]then return false end
+local G=(
+E.RobloxLocked or
+E:IsDescendantOf(h)or
+E:IsDescendantOf(i)or
+E:IsDescendantOf(j)
+)
+if G then return false end
+
+local H=E:GetDebugId()
+if d.jobs[H]then return false end
 
 return true
 end
 
-local function QueueScriptForMapping(D,E)
-local F=D:GetDebugId()
-if not TrackScriptForMapping(F)then return end
-AttachScriptToMappingJob(c.jobs[F],D)
+local function QueueScriptForMapping(E,F)
+local G=E:GetDebugId()
+if not TrackScriptForMapping(G)then return end
+AttachScriptToMappingJob(d.jobs[G],E)
 
-m:Publish()
-local G=c.generation
-if r(c.clientId)then
-c.workers:QueueOperation(D,E,G,F)
+n:Publish()
+local H=d.generation
+if s(d.clientId)then
+d.workers:QueueOperation(E,F,H,G)
 else
-DeferScriptMappingUntilTransport(D,E,G,F)
+DeferScriptMappingUntilTransport(E,F,H,G)
 end
 end
 
 local function ResumeDeferredScriptMappings()
-if not r(c.clientId)then return end
+if not s(d.clientId)then return end
 
-for D,E in c.jobs do
-if E.generation==c.generation and E.state=="deferred"then
-c:SetJobState(E,"queued")
-c.workers:QueueOperation(E.script,E.prepared,E.generation,D)
+for E,F in d.jobs do
+if F.generation==d.generation and F.state=="deferred"then
+d:SetJobState(F,"queued")
+d.workers:QueueOperation(F.script,F.prepared,F.generation,E)
 end
 end
 end
 
-local function StartScriptMapping(D)
-if not r(D)then return end
+local function StartScriptMapping(E)
+if not s(E)then return end
 
-c.clientId=D
-x(true,c.generation,D)
+d.clientId=E
+y(true,d.generation,E)
 
-if not c.descendantConnection then
-c.descendantConnection=game.DescendantAdded:Connect(function(E)
-if not E:IsA"LuaSourceContainer"then
+if not d.descendantConnection then
+d.descendantConnection=game.DescendantAdded:Connect(function(F)
+if not F:IsA"LuaSourceContainer"then
 return
 end
 
-if not IsCandidateScriptForMapping(E)then return end
-QueueScriptForMapping(E)
+if not IsCandidateScriptForMapping(F)then return end
+QueueScriptForMapping(F)
 end)
 end
 
-if c.initialScanRunning or c.initialScanFinished then return end
-c.initialScanRunning=true
-local E=c.generation
+if d.initialScanRunning or d.initialScanFinished then return end
+d.initialScanRunning=true
+local F=d.generation
 
 
 task.spawn(function()
-local F={}
-local G=false local
-H=pcall(function()
-local H={
+local G={}
+local H=false local
+I=pcall(function()
+local I={
 game:QueryDescendants"LuaSourceContainer",
-j()
+k()
 }
-local I={}
+local J={}
 
-for J,K in H do
-for L,M in K do
-if E~=c.generation then return end
-local N,O=pcall(function()
-if not M:IsA"LuaSourceContainer"then return nil end
-if not IsCandidateScriptForMapping(M)then return nil end
-return M:GetDebugId()
+for K,L in I do
+for M,N in L do
+if F~=d.generation then return end
+local O,P=pcall(function()
+if not N:IsA"LuaSourceContainer"then return nil end
+if not IsCandidateScriptForMapping(N)then return nil end
+return N:GetDebugId()
 end)
-if not N then
+if not O then
 continue
 end
-if not O then continue end
-if I[O]then continue end
-I[O]=true
-if not TrackScriptForMapping(O)then continue end
-AttachScriptToMappingJob(c.jobs[O],M)
-table.insert(F,{script=M,debugId=O})
+if not P then continue end
+if J[P]then continue end
+J[P]=true
+if not TrackScriptForMapping(P)then continue end
+AttachScriptToMappingJob(d.jobs[P],N)
+table.insert(G,{script=N,debugId=P})
 end
 end
 
-m:Publish()
+n:Publish()
 
-local J={}
 local K={}
+local L={}
 local function flushPreparedScripts()
-u(D,J)
-for L,M in K do
-if E~=c.generation then return end
-if r(D)then
-c.workers:QueueOperation(M.script,nil,E,M.debugId)
+v(E,K)
+for M,N in L do
+if F~=d.generation then return end
+if s(E)then
+d.workers:QueueOperation(N.script,nil,F,N.debugId)
 else
-DeferScriptMappingUntilTransport(M.script,nil,E,M.debugId)
+DeferScriptMappingUntilTransport(N.script,nil,F,N.debugId)
 end
 end
-table.clear(J)
 table.clear(K)
+table.clear(L)
 end
 
-for L,M in F do
-if E~=c.generation then return end
-local N=v(M.script)
-if N then table.insert(J,N)end
-table.insert(K,M)
+for M,N in G do
+if F~=d.generation then return end
+local O=w(N.script)
+if O then table.insert(K,O)end
+table.insert(L,N)
 
-if#K>=B then
+if#L>=C then
 flushPreparedScripts()
 end
-if L%250==0 then task.wait()end
+if M%250==0 then task.wait()end
 end
 flushPreparedScripts()
 
-G=true
+H=true
 end)
 
-if E~=c.generation then return end
-c.initialScanRunning=false
-if H and G then
-c.initialScanFinished=true
-c.stateVersion+=1
+if F~=d.generation then return end
+d.initialScanRunning=false
+if I and H then
+d.initialScanFinished=true
+d.stateVersion+=1
 PublishCurrentMappingStatus()
 return
 end
 
-for I,J in F do
-local K=c.jobs[J.debugId]
-if c:CanDeferScanJob(K,E)then
-local L,M=pcall(
+for J,K in G do
+local L=d.jobs[K.debugId]
+if d:CanDeferScanJob(L,F)then
+local M,N=pcall(
 DeferScriptMappingUntilTransport,
-J.script,
-K.prepared,
-E,
-J.debugId
+K.script,
+L.prepared,
+F,
+K.debugId
 )
-if not L then
-local N,O=pcall(
+if not M then
+local O,P=pcall(
 RetryScriptMapping,
-J.script,
-K.prepared,
-E,
-tostring(M),
-J.debugId
+K.script,
+L.prepared,
+F,
+tostring(N),
+K.debugId
 )
-if not N then
-m:MarkFailed(
-J.debugId,
-"Scan recovery failed: "..tostring(O),
+if not O then
+n:MarkFailed(
+K.debugId,
+"Scan recovery failed: "..tostring(P),
 false
 )
 end
@@ -2548,40 +2551,40 @@ end
 end
 task.delay(1,function()
 ResumeDeferredScriptMappings()
-StartScriptMapping(D)
+StartScriptMapping(E)
 end)
 end)
 end
 
-local function ResetScriptMappingState(D)
-for E,F in c.jobs do
-if F.destroyingConnection then F.destroyingConnection:Disconnect()end
+local function ResetScriptMappingState(E)
+for F,G in d.jobs do
+if G.destroyingConnection then G.destroyingConnection:Disconnect()end
 end
-local E=c.descendantConnection
-local F=c.generation+1
-local G=e.new(
-f(),
+local F=d.descendantConnection
+local G=d.generation+1
+local H=f.new(
+g(),
 DateTime.now().UnixTimestampMillis,
-F
+G
 )
-c:Reset(D,G)
-y()
+d:Reset(E,H)
+z()
 
-if E then
-E:Disconnect()
-c.descendantConnection=nil
+if F then
+F:Disconnect()
+d.descendantConnection=nil
 end
 
-if c.workers then
-c.workers:SetMaxConcurrent(c.currentWorkers)
-c.workers:Reset()
+if d.workers then
+d.workers:SetMaxConcurrent(d.currentWorkers)
+d.workers:Reset()
 end
 
-s()
+t()
 end
 
 return{
-DecompileScriptSource=t,
+DecompileScriptSource=u,
 GetScriptByDebugId=GetScriptByDebugId,
 QueueMappedScriptSource=QueueMappedScriptSource,
 ResetScriptMappingState=ResetScriptMappingState,
@@ -2865,15 +2868,15 @@ if not string.find(string.lower(p.Instance.Name),i,1,true)then continue end
 table.insert(l,{side=n,log=p,calls=#p.Calls})
 end
 end
-if#l==0 then return"0 remotes."end
+if#l==0 then return"0 found."end
 table.sort(l,function(m,n)return m.calls>n.calls end)
 
-local m={#l.." remotes"..(if#l>j then", the "..j.." with most calls:"else":")}
+local m={#l.." found"..(if#l>j then", the "..j.." with most calls:"else":")}
 for n=1,math.min(j,#l)do
 local o,p,q=l[n].side,l[n].log,l[n].calls
 local r=p.Instance.ClassName
 local s=p.Method or((g.FunctionForClasses or{})[o]or{})[r]or""
-table.insert(m,o.." "..p.Instance:GetFullName().." ["..r.."] "..s..", "..q.." calls"
+table.insert(m,o.." "..p.Instance:GetFullName().." ["..r.."] "..s.." x"..q
 ..(if p.Blocked then", blocked"else"")..(if p.Ignored then", ignored"else""))
 for t=math.max(1,q-k+1),q do
 table.insert(m,DescribeCall(t,p.Calls[t]))

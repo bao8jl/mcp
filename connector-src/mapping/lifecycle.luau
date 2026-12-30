@@ -1,4 +1,5 @@
 return function(dependencies)
+local Encode = require("../utils/encode")
 local ScriptMappingPipeline = dependencies.ScriptMappingPipeline
 local WorkerPool = dependencies.WorkerPool
 local UploadSession = dependencies.UploadSession
@@ -115,7 +116,7 @@ local function QueueMappedScriptSource(script, source, scriptHash, generation, k
         return false
     end
 
-    local path = script:GetFullName()
+    local path = Encode.clean(script:GetFullName())
     AttachScriptToMappingJob(job, script)
 
     ScriptMappingPipeline:SetJobState(job, "awaiting_upload")
