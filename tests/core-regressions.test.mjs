@@ -43,7 +43,7 @@ function identity(name) {
 test("thread-context source tolerates executors without identity helpers", () => {
   assert.equal(
     sourceWithThreadContext("return game.PlaceId", 8),
-    'local __setidentity = setthreadidentity or setidentity\nif type(__setidentity) == "function" then __setidentity(8) end\nreturn game.PlaceId'
+    'local __setidentity = setthreadidentity or setidentity if type(__setidentity) == "function" then __setidentity(8) end return game.PlaceId'
   );
 });
 

@@ -98,6 +98,7 @@ export function GetResponseOfIdFromClient(
       resolveOnce({
         id,
         output: undefined,
+        timedOut: true,
         error: `Timed out waiting for response after ${timeoutMs}ms.`,
       });
     }, timeoutMs);

@@ -1,7 +1,19 @@
-import { execSync } from "child_process";
+import { execFile } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
+
+async function runPowerShell(file: string): Promise<string> {
+  const { stdout } = await execFileAsync(
+    "powershell",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file],
+    { encoding: "utf-8", timeout: 15000, windowsHide: true }
+  );
+  return stdout.trim();
+}
 
 export interface RobloxWindowInfo {
   pid: number;
@@ -20,7 +32,7 @@ export interface ScreenshotResult {
 export const DEFAULT_SCREENSHOT_MAX_WIDTH = 1280;
 export const DEFAULT_SCREENSHOT_JPEG_QUALITY = 70;
 
-export function enumRobloxWindows(): RobloxWindowInfo[] {
+export async function enumRobloxWindows(): Promise<RobloxWindowInfo[]> {
   const ps = `
 Add-Type @"
 using System;
@@ -70,13 +82,10 @@ if ($found.Count -eq 0) {
 }
 `;
 
-  const tmpFile = path.join(os.tmpdir(), `roblox_enum_${Date.now()}.ps1`);
+  const tmpFile = path.join(os.tmpdir(), `roblox_enum_${process.pid}_${crypto.randomUUID()}.ps1`);
   try {
     fs.writeFileSync(tmpFile, ps, "utf-8");
-    const raw = execSync(
-      `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`,
-      { encoding: "utf-8", timeout: 15000, windowsHide: true }
-    ).trim();
+    const raw = await runPowerShell(tmpFile);
     if (!raw || raw === "" || raw === "null") return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [parsed];
@@ -88,12 +97,12 @@ if ($found.Count -eq 0) {
   }
 }
 
-export function captureWindowPNG(
+export async function captureWindowPNG(
   hwnd: string,
   maxWidth: number = DEFAULT_SCREENSHOT_MAX_WIDTH,
   jpegQuality: number = DEFAULT_SCREENSHOT_JPEG_QUALITY
-): string {
-  const outFile = path.join(os.tmpdir(), `roblox_screenshot_${Date.now()}.b64`);
+): Promise<string> {
+  const outFile = path.join(os.tmpdir(), `roblox_screenshot_${process.pid}_${crypto.randomUUID()}.b64`);
   const safeMaxWidth = Math.max(320, Math.min(Math.floor(maxWidth) || DEFAULT_SCREENSHOT_MAX_WIDTH, 3840));
   const safeQuality = Math.max(30, Math.min(Math.floor(jpegQuality) || DEFAULT_SCREENSHOT_JPEG_QUALITY, 95));
   const ps = `
@@ -167,13 +176,10 @@ $b64 = [Convert]::ToBase64String($bytes)
 Write-Output 'OK'
 `;
 
-  const tmpFile = path.join(os.tmpdir(), `roblox_capture_${Date.now()}.ps1`);
+  const tmpFile = path.join(os.tmpdir(), `roblox_capture_${process.pid}_${crypto.randomUUID()}.ps1`);
   try {
     fs.writeFileSync(tmpFile, ps, "utf-8");
-    execSync(
-      `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${tmpFile}"`,
-      { encoding: "utf-8", timeout: 15000, windowsHide: true }
-    );
+    await runPowerShell(tmpFile);
 
     if (!fs.existsSync(outFile)) throw new Error("PrintWindow did not produce output file");
     const result = fs.readFileSync(outFile, "utf-8").trim();

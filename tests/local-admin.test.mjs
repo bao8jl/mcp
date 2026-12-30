@@ -36,14 +36,12 @@ test("router protects dashboard mutations without blocking relay APIs", () => {
   }
 
   for (const pathname of [
-    "/api/client-setup",
     "/api/dashboard-settings",
     "/api/decompiler-settings",
     "/api/decompiler-settings/connector",
     "/api/decompiler-settings/setup",
     "/api/semantic-settings",
     "/api/semantic-settings/test",
-    "/api/update",
   ]) {
     assert.equal(requiresLocalAdmin({ method: "POST" }, pathname), true, `${pathname} must require dashboard authorization`);
   }

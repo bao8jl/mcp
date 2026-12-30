@@ -23,8 +23,9 @@ const TOOL_OUTPUT_ARTIFACT_DIR = path.join(
   `roblox-mcp-output-${process.getuid?.() ?? "user"}`
 );
 
+/** Stays on the first line, so line numbers in errors match the code that was passed. */
 export function sourceWithThreadContext(code: string, threadContext: number): string {
-  return `local __setidentity = setthreadidentity or setidentity\nif type(__setidentity) == "function" then __setidentity(${threadContext}) end\n${code}`;
+  return `local __setidentity = setthreadidentity or setidentity if type(__setidentity) == "function" then __setidentity(${threadContext}) end ${code}`;
 }
 
 /**
@@ -315,26 +316,32 @@ export async function sendAndWait(options: SendAndWaitOptions): Promise<ToolText
   });
 }
 
-export interface FireAndForgetOptions {
-  type: string;
-  data: Record<string, unknown>;
-  successMessage: string;
-}
+export const DEFAULT_EXECUTE_WAIT_SECONDS = 2;
 
-/**
- * Dispatch a request without waiting for a response.
- * Returns a success message once the request has been queued/sent.
- */
-export function sendFireAndForget(options: FireAndForgetOptions): ToolTextResponse {
+/** Runs code and reports a compile error, or a runtime error raised within waitSeconds. */
+export async function executeAndReport(options: {
+  source: string;
+  label?: string;
+  waitSeconds: number;
+  name: string;
+}): Promise<ToolTextResponse> {
   const callId = SendArbitraryDataToClient(
-    options.type,
-    options.data,
+    "execute",
+    { source: options.source, label: options.label, waitSeconds: options.waitSeconds },
     undefined,
     getActiveClientId()
   );
-
   if (callId === null) return NO_CLIENT_ERROR;
   if (callId === "INVALID_CLIENT") return INVALID_CLIENT_ERROR;
 
-  return { content: [{ type: "text", text: options.successMessage }] };
+  const response = await GetResponseOfIdFromClient(callId, (options.waitSeconds + 5) * 1000);
+  if (response.timedOut) {
+    return toolTextResponse(`${options.name} was sent, but the client did not report a result. It may have left the place, or its connector is older than this server.`);
+  }
+  if (response.error !== undefined) return toolTextResponse(`${options.name} failed: ${response.error}`, {}, true);
+  return toolTextResponse(
+    response.output === "finished"
+      ? `${options.name} finished without an error in its main thread.`
+      : `${options.name} is still running after ${options.waitSeconds} s without an error. Later errors appear only in get-console-output.`
+  );
 }

@@ -9,7 +9,7 @@ import {
   type RouteHandler,
   type WsRouteHandler,
 } from "./types.js";
-import { isAuthorizedLocalAdminRequest } from "./local-admin.js";
+import { isAuthorizedLocalAdminRequest, isTrustedRequest } from "./local-admin.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const routesDir = path.join(__dirname, "routes");
@@ -31,15 +31,12 @@ let defaultWsHandler: WsRouteHandler | null = null;
 
 const WS_FALLBACK_NAME = "_ws-fallback";
 const LOCAL_ADMIN_API_ROUTES = new Set([
-  "/api/client-setup",
   "/api/dashboard-settings",
   "/api/decompiler-settings",
   "/api/decompiler-settings/connector",
   "/api/decompiler-settings/setup",
   "/api/semantic-settings",
   "/api/semantic-settings/test",
-  "/api/setup-settings",
-  "/api/update",
 ]);
 
 export function requiresLocalAdmin(req: IncomingMessage, pathname: string): boolean {
@@ -143,6 +140,12 @@ export function loadRoutes(): Promise<void> {
 }
 
 export async function dispatchHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (!isTrustedRequest(req)) {
+    res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ error: "Only this computer may use the server. Set ROBLOX_MCP_ALLOW_REMOTE=1 to allow other devices." }));
+    return;
+  }
+
   const url = new URL(req.url || "/", `http://localhost`);
 
   if (

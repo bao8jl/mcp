@@ -60,12 +60,12 @@ id=t.id
 }
 end
 
-return s:FormatResponse(v,t.id,false)
+return s:FormatResponse(v,t.id,false,tonumber(t.maxStringChars))
 end
 return nil
 end
 
-function r.FormatResponse(s,t,u,v)
+function r.FormatResponse(s,t,u,v,w)
 if v then
 return{
 error=tostring(t),
@@ -74,13 +74,13 @@ id=u
 }
 end
 
-local w=g(t)
-if typeof(w)~="table"then
-w={w}
+local x=g(t,nil,nil,w)
+if typeof(x)~="table"then
+x={x}
 end
 
 return{
-output=h(w,{
+output=h(x,{
 Prettify=false
 }),
 success=true,
@@ -2354,11 +2354,39 @@ end end function a.l():typeof(__modImpl())local b=a.cache.l if not b then b={c=_
 return function(b,c)
 local d=b.LogService
 
-c:BindToType("execute",function(e)
+local function Compile(e,f)
+local g,h=loadstring(e,"="..f)
+if not g then error(h,0)end
+return g
+end
+
+c:BindToTypeRaw("execute",function(e)
+local f=string.match(tostring(e.label or"mcp"),"([^/\\]+)$")or"mcp"
+local g=Compile(e.source,f)
+local h,i=false
 task.defer(function()
 setthreadidentity(8)
-loadstring(e.source)()
+local j,k=xpcall(g,function(j)
+return debug.traceback(tostring(j),2)
 end)
+h=true
+if not j then
+i=k
+
+task.spawn(error,k,0)
+end
+end)
+
+local j=os.clock()+math.clamp(tonumber(e.waitSeconds)or 2,0,60)
+while not h and os.clock()<j do
+task.wait()
+end
+if i then error(i,0)end
+return h and"finished"or"running"
+end)
+
+c:BindToTypeRaw("start-script-mapping",function()
+return b.RequestScriptMapping()
 end)
 
 c:BindToTypeRaw("get-console-output",function(e)
@@ -2437,7 +2465,7 @@ end)
 
 c:BindToType("get-data-by-code",function(e)
 setthreadidentity(8)
-local f=table.pack(loadstring(e.source)())
+local f=table.pack(Compile(e.source,"mcp")())
 
 return f
 end)
@@ -3099,47 +3127,62 @@ local m={a.m()
 }
 local n=1
 
+local o=getgenv().DisableInitialScriptDecompMapping==false
+
+local function StartMapping(p)
+i(p)
+j()
+k()
+g()
+end
+
+b.RequestScriptMapping=function()
+if o then return"running"end
+o=true
+e.disabled=false
+e.stateVersion+=1
+StartMapping(e.clientId)
+return"started"
+end
+
 
 while true do
-local o,p=pcall(c)
+local p,q=pcall(c)
 
-if not o then
+if not p then
 task.wait(n)
 n=math.min(n*2,10)
 continue
 end
 n=1
 
-for q,r in m do
-r(b,p)
+for r,s in m do
+s(b,q)
 end
 
-local q=d(p)
-if q then
-e.bridge=p
+local r=d(q)
+if r then
+e.bridge=q
 f()
 
-if e.clientId~=q then
-h(q)
+if e.clientId~=r then
+h(r)
 end
 
-if not getgenv().DisableInitialScriptDecompMapping then
-i(q)
-j()
-k()
-g()
+if o then
+StartMapping(r)
 else
-e.clientId=q
+e.clientId=r
 e.disabled=true
 e.stateVersion+=1
 g()
 end
 end
 
-p:WaitForDisconnect()
-l(p)
+q:WaitForDisconnect()
+l(q)
 
-if e.bridge==p then
+if e.bridge==q then
 e.bridge=nil
 end
 task.wait(1)
@@ -3213,25 +3256,26 @@ local p=loadstring(game:HttpGet"https://raw.githubusercontent.com/chadhyatt/LuaE
 
 
 local q=8
-local r=60
+local r=200
 local s=500
 
-local function SanitizeForOutput(t,u,v)
+local function SanitizeForOutput(t,u,v,w)
+w=w or s
 u=u or 0
-local w=typeof(t)
+local x=typeof(t)
 
-if w=="Instance"then
-local x,y=pcall(function()return t:GetFullName()end)
-return x and y or tostring(t)
-elseif w=="string"then
-if#t>s then
-return string.sub(t,1,s)
-.."…(+"..(#t-s).." chars omitted)"
+if x=="Instance"then
+local y,z=pcall(function()return t:GetFullName()end)
+return y and z or tostring(t)
+elseif x=="string"then
+if#t>w then
+return string.sub(t,1,w)
+.."...(+"..(#t-w).." chars omitted)"
 end
 return t
-elseif w=="number"or w=="boolean"or w=="nil"then
+elseif x=="number"or x=="boolean"or x=="nil"then
 return t
-elseif w~="table"then
+elseif x~="table"then
 
 return tostring(t)
 end
@@ -3246,27 +3290,27 @@ return"<cyclic table>"
 end
 v[t]=true
 
-local x={}
-local y=0
+local y={}
 local z=0
-for A,B in pairs(t)do
-if y>=r then
-z+=1
+local A=0
+for B,C in pairs(t)do
+if z>=r then
+A+=1
 continue
 end
-y+=1
-local C=A
-if typeof(A)~="string"and typeof(A)~="number"then
-C=tostring(A)
+z+=1
+local D=B
+if typeof(B)~="string"and typeof(B)~="number"then
+D=tostring(B)
 end
-x[C]=SanitizeForOutput(B,u+1,v)
+y[D]=SanitizeForOutput(C,u+1,v,w)
 end
-if z>0 then
-x.__omitted=z.." more entries omitted"
+if A>0 then
+y.__omitted=A.." more entries omitted"
 end
 
 v[t]=nil
-return x
+return y
 end
 
 

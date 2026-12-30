@@ -27,9 +27,9 @@ Start Claude Code and run:
 
 You should see `roblox-executor-mcp` listed with a status of `connected`. If it shows `failed`:
 
-- Make sure you ran `pnpm install && pnpm run build` first
+- Make sure you ran `npm ci --ignore-scripts` and `npm run build` first
 - Check that the path to `dist/roblox-mcp-adapter` is correct
-- Ensure Node.js ≥ 18 is installed
+- Ensure Node.js 24 is installed
 
 ## Managing the server
 

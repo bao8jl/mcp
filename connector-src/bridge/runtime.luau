@@ -18,6 +18,24 @@ local registrars = {
     require("./handlers/input"),
 }
 local reconnectDelay = 1
+-- Mapping decompiles every script of the game, so it waits for the first search unless it is asked for at once.
+local mappingRequested = getgenv().DisableInitialScriptDecompMapping == false
+
+local function StartMapping(clientId)
+    StartScriptMapping(clientId)
+    StartFailedScriptResync()
+    ResumeDeferredScriptMappings()
+    PublishScriptMappingStatus()
+end
+
+context.RequestScriptMapping = function()
+    if mappingRequested then return "running" end
+    mappingRequested = true
+    ScriptMappingPipeline.disabled = false
+    ScriptMappingPipeline.stateVersion += 1
+    StartMapping(ScriptMappingPipeline.clientId)
+    return "started"
+end
 
 --// Main Loop \\--
 while true do
@@ -43,11 +61,8 @@ while true do
             ResetScriptMappingState(clientId)
         end
 
-        if not getgenv().DisableInitialScriptDecompMapping then
-            StartScriptMapping(clientId)
-            StartFailedScriptResync()
-            ResumeDeferredScriptMappings()
-            PublishScriptMappingStatus()
+        if mappingRequested then
+            StartMapping(clientId)
         else
             ScriptMappingPipeline.clientId = clientId
             ScriptMappingPipeline.disabled = true

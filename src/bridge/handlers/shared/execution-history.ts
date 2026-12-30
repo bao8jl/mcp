@@ -21,7 +21,7 @@ const MAX_ENTRIES_PER_CLIENT = 200;
 const MAX_SOURCE_CHARS = 64 * 1024;
 const MAX_RESULT_CHARS = 16 * 1024;
 const PENDING_TIMEOUT_MS = 130_000;
-const THREAD_PREFIX = /^local __setidentity = setthreadidentity or setidentity\nif type\(__setidentity\) == "function" then __setidentity\((\d+)\) end\n/;
+const THREAD_PREFIX = /^local __setidentity = setthreadidentity or setidentity if type\(__setidentity\) == "function" then __setidentity\((\d+)\) end /;
 
 const historyByClient = new Map<string, ExecutionEntry[]>();
 const entriesById = new Map<string, ExecutionEntry>();
@@ -84,6 +84,8 @@ export function completeExecution(response: { id?: string; output?: unknown; err
     if (response.error !== undefined && response.error !== null) {
       entry.status = "error";
       entry.error = resultText(response.error);
+    } else if (response.output === "finished") {
+      entry.status = "ok";
     }
     return;
   }

@@ -6,6 +6,8 @@ By default, each AI harness starts a small stdio adapter. The first adapter star
 
 ### Remote primary (`--baseurl`)
 
+The Windows core must run with `ROBLOX_MCP_ALLOW_REMOTE=1`; without it, other devices are refused.
+
 If your AI client runs on macOS/Linux but Roblox is on a Windows machine, its stdio adapter can connect directly to the Windows background core:
 
 ```json
@@ -27,7 +29,7 @@ If your AI client runs on macOS/Linux but Roblox is on a Windows machine, its st
 | Remote unreachable | Adapter falls back to the local background core |
 | Local core already running | Adapter reuses the existing local core |
 
-Because tools execute in the selected background core, `screenshot-window` and `list-roblox-windows` run on the remote host (Windows or Linux) when `--baseurl` is connected.
+Because tools execute in the selected background core, `screenshot-window` and `list-roblox-windows` run on the remote host when `--baseurl` is connected.
 
 ## Connector Options
 
@@ -37,7 +39,7 @@ Set these in Roblox **before** running the connector:
 |---|---|---|
 | `getgenv().BridgeURL` | `localhost:16384` | Server address to connect to |
 | `getgenv().DisableWebSocket` | `false` | Force HTTP polling instead of WebSocket |
-| `getgenv().DisableInitialScriptDecompMapping` | `false` | Skip decompiling all scripts on connect |
+| `getgenv().DisableInitialScriptDecompMapping` | unset | `false` decompiles all scripts on connect; otherwise this starts with the first script search |
 | `getgenv().MCP_FailedScriptResyncInterval` | `30` | Seconds before the first failed-script resync; repeated failures back off to five minutes |
 | `getgenv().MCP_FailedScriptResyncBatchSize` | `8` | Maximum failed scripts queued by one periodic resync tick |
 

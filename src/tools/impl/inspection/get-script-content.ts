@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
-import { clientStampPrefix, sendAndWait, toolTextResponse } from "../../factory.js";
+import { clientStampPrefix, describeResponse, sendAndWait, toolTextResponse } from "../../factory.js";
 import { isSecondaryRelay, relayToolToApi } from "../../factory.js";
 import { maxOutputCharsSchema } from "../../schemas.js";
 import { fetchScriptSearchIndex, type ScriptSearchDocument } from "./script-sources.js";
@@ -119,7 +119,11 @@ export default function register(server: McpServer): void {
       const scriptProxyMatch = (scriptPath ?? scriptGetterSource ?? "").match(/^<ScriptProxy: (.+)>$/);
 
       if (scriptPath !== undefined) {
-        const indexResult = fetchScriptSearchIndex({ allowIncomplete: true });
+        const indexResult = await fetchScriptSearchIndex({
+          allowIncomplete: true,
+          // A script with a path is decompiled alone; only a proxy has to come from the index.
+          startMapping: scriptProxyMatch !== null,
+        });
         if (indexResult.ok) {
           const storedScript = findStoredScript(
             indexResult.index.scripts,
@@ -158,7 +162,7 @@ export default function register(server: McpServer): void {
         maxOutputChars,
         stampClient: true,
         truncationHint: "Rerun get-script-content with startLine/endLine or a smaller maxLines value.",
-        failureMessage: () => "Failed to get script content.",
+        failureMessage: (response) => "Failed to get script content: " + describeResponse(response),
       });
     }
   );

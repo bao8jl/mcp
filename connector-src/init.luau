@@ -65,10 +65,11 @@ local LuaEncode = loadstring(game:HttpGet("https://raw.githubusercontent.com/cha
 --// Instances as their path so structured tool responses can't flood the
 --// model context with raw dumps before the server-side char limit applies. \\--
 local SANITIZE_MAX_DEPTH = 8
-local SANITIZE_MAX_ENTRIES = 60
+local SANITIZE_MAX_ENTRIES = 200
 local SANITIZE_MAX_STRING = 500
 
-local function SanitizeForOutput(value, depth, seen)
+local function SanitizeForOutput(value, depth, seen, maxString)
+    maxString = maxString or SANITIZE_MAX_STRING
     depth = depth or 0
     local valueType = typeof(value)
 
@@ -76,9 +77,9 @@ local function SanitizeForOutput(value, depth, seen)
         local ok, full = pcall(function() return value:GetFullName() end)
         return ok and full or tostring(value)
     elseif valueType == "string" then
-        if #value > SANITIZE_MAX_STRING then
-            return string.sub(value, 1, SANITIZE_MAX_STRING)
-                .. "…(+" .. (#value - SANITIZE_MAX_STRING) .. " chars omitted)"
+        if #value > maxString then
+            return string.sub(value, 1, maxString)
+                .. "...(+" .. (#value - maxString) .. " chars omitted)"
         end
         return value
     elseif valueType == "number" or valueType == "boolean" or valueType == "nil" then
@@ -111,7 +112,7 @@ local function SanitizeForOutput(value, depth, seen)
         if typeof(k) ~= "string" and typeof(k) ~= "number" then
             key = tostring(k)
         end
-        result[key] = SanitizeForOutput(v, depth + 1, seen)
+        result[key] = SanitizeForOutput(v, depth + 1, seen, maxString)
     end
     if omitted > 0 then
         result["__omitted"] = omitted .. " more entries omitted"

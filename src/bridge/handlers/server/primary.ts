@@ -1,6 +1,7 @@
 import { createServer, IncomingMessage, ServerResponse } from "http";
 import { WebSocketServer } from "ws";
 import { WS_PORT } from "../../../config.js";
+import { isTrustedRequest } from "../../../http/local-admin.js";
 import { dispatchHttp, dispatchWs, loadRoutes } from "../../../http/router.js";
 import {
   resetPrimaryState,
@@ -34,7 +35,10 @@ export async function startAsPrimary(): Promise<void> {
         `[Primary] MCP Bridge listening on port ${WS_PORT} (WebSocket + HTTP)`
       );
 
-      const wss = new WebSocketServer({ server: httpServer });
+      const wss = new WebSocketServer({
+        server: httpServer,
+        verifyClient: ({ req }: { req: IncomingMessage }) => isTrustedRequest(req),
+      });
       wss.on("connection", (ws, req) => dispatchWs(ws, req));
 
       resolve();

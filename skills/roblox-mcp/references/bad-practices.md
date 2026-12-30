@@ -4,7 +4,6 @@ Avoid these patterns when operating a Roblox client:
 
 - Do not dump whole instances, large tables, complete game trees, or entire codebases through `get-data-by-code`.
 - Do not start with broad descendant trees. Use summary mode, a shallow depth, and a tight root.
-- Do not use semantic search when an exact identifier or regex is available.
 - Do not read an entire large script when a focused line range answers the question.
 - Do not use `execute` and `print` to recover data; return compact values through `get-data-by-code`.
 - Do not loop over `getgc` when `filtergc` can express the same function or table criteria.

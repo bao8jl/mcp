@@ -24,7 +24,6 @@ Apply these defaults unless the task meets an exception in [references/runtime-p
 2. Narrow with the cheapest specialized tool:
    - Structure or instances: `search-instances`, or `get-descendants-tree` with `summaryOnly=true`.
    - Known text or identifier: `script-grep`.
-   - Unknown implementation with known behavior: `semantic-search-scripts`.
    - Source: `get-script-content` with a focused line range.
    - Arbitrary compact values: `get-data-by-code`.
 3. Reduce the root, selector, range, filters, and limit before increasing any output budget.

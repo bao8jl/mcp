@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
-import { sendAndWait } from "../../factory.js";
+import { describeResponse, sendAndWait } from "../../factory.js";
 import { maxOutputCharsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
@@ -27,7 +27,7 @@ export default function register(server: McpServer): void {
         data: { includeDescription },
         maxOutputChars,
         stampClient: true,
-        failureMessage: () => "Failed to get game info.",
+        failureMessage: (response) => "Failed to get game info: " + describeResponse(response),
       })
   );
 }

@@ -1,11 +1,39 @@
 return function(context, Bridge)
 local LogService = context.LogService
 
-    Bridge:BindToType("execute", function(data)
+    local function Compile(source, name)
+        local chunk, message = loadstring(source, "=" .. name)
+        if not chunk then error(message, 0) end
+        return chunk
+    end
+
+    Bridge:BindToTypeRaw("execute", function(data)
+        local name = string.match(tostring(data.label or "mcp"), "([^/\\]+)$") or "mcp"
+        local chunk = Compile(data.source, name)
+        local finished, failure = false, nil
         task.defer(function()
             setthreadidentity(8)
-            loadstring(data.source)()
+            local ok, message = xpcall(chunk, function(message)
+                return debug.traceback(tostring(message), 2)
+            end)
+            finished = true
+            if not ok then
+                failure = message
+                -- Keep the error in the console, as if the script had not been watched.
+                task.spawn(error, message, 0)
+            end
         end)
+
+        local deadline = os.clock() + math.clamp(tonumber(data.waitSeconds) or 2, 0, 60)
+        while not finished and os.clock() < deadline do
+            task.wait()
+        end
+        if failure then error(failure, 0) end
+        return finished and "finished" or "running"
+    end)
+
+    Bridge:BindToTypeRaw("start-script-mapping", function()
+        return context.RequestScriptMapping()
     end)
 
     Bridge:BindToTypeRaw("get-console-output", function(data)
@@ -84,7 +112,7 @@ local LogService = context.LogService
 
     Bridge:BindToType("get-data-by-code", function(data)
         setthreadidentity(8)
-        local dataOutput = table.pack(loadstring(data.source)())
+        local dataOutput = table.pack(Compile(data.source, "mcp")())
 
         return dataOutput
     end)

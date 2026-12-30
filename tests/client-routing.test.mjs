@@ -201,9 +201,8 @@ test("relay selection only validates, and secondary calls forward session or exp
     return { json: async () => ({ result: "cached" }) };
   });
   await call(client, "script-grep", { clientId: a.clientId, query: "x" });
-  await call(client, "semantic-search-scripts", { clientId: a.clientId, query: "x" });
   await call(client, "get-script-content", { clientId: a.clientId, scriptPath: "game.Shared" });
-  assert.deepEqual(fetches.map(x => x.clientId), [a.clientId, a.clientId, a.clientId]);
+  assert.deepEqual(fetches.map(x => x.clientId), [a.clientId, a.clientId]);
   await call(client, "script-grep", { query: "x" });
   assert.equal(fetches.at(-1).clientId, b.clientId);
 });

@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
-import { sendFireAndForget, sourceWithThreadContext } from "../../factory.js";
-import { threadContextSchema } from "../../schemas.js";
+import { executeAndReport, sourceWithThreadContext } from "../../factory.js";
+import { threadContextSchema, waitSecondsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -11,7 +11,7 @@ export default function register(server: McpServer): void {
     {
       title: "Execute Code in the Roblox Game Client",
       description:
-        "Execute Luau in the active Roblox client without returning output. Use get-data-by-code instead when you need returned values. To verify the effect, follow up with a small get-console-output (low limit) or a targeted get-data-by-code probe.",
+        "Execute Luau in the active Roblox client without returning values. Reports compile errors with their line, and runtime errors raised while waiting; later errors appear only in get-console-output. Use get-data-by-code when you need returned values.",
       inputSchema: z.object({
         code: z
           .string()
@@ -19,14 +19,15 @@ export default function register(server: McpServer): void {
             "The code to execute in the Roblox Game Client. This tool does NOT return output - use get-data-by-code if you need to retrieve data."
           ),
         threadContext: threadContextSchema,
+        waitSeconds: waitSecondsSchema,
       }),
     },
-    async ({ code, threadContext }) => {
+    async ({ code, threadContext, waitSeconds }) => {
       console.error(`Executing code in thread ${threadContext}...`);
-      return sendFireAndForget({
-        type: "execute",
-        data: { source: sourceWithThreadContext(code, threadContext) },
-        successMessage: `Code has been scheduled to be run in thread context ${threadContext}.`,
+      return executeAndReport({
+        source: sourceWithThreadContext(code, threadContext),
+        waitSeconds,
+        name: "Code",
       });
     }
   );

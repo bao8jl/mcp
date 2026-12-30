@@ -60,12 +60,12 @@ local BaseBridge = {}; do
                 }
             end
 
-            return self:FormatResponse(result, data.id, false)
+            return self:FormatResponse(result, data.id, false, tonumber(data.maxStringChars))
         end
         return nil
     end
     
-    function BaseBridge:FormatResponse(message, id, isError)
+    function BaseBridge:FormatResponse(message, id, isError, maxString)
         if isError then
             return {
                 error = tostring(message),
@@ -74,7 +74,7 @@ local BaseBridge = {}; do
             }
         end
         
-        local output = SanitizeForOutput(message)
+        local output = SanitizeForOutput(message, nil, nil, maxString)
         if typeof(output) ~= "table" then
             output = { output }
         end

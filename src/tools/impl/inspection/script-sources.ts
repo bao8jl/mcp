@@ -7,6 +7,7 @@ import {
   type ScriptSourceIndex,
   type StoredScriptSource,
 } from "../../../bridge/handlers/shared/script-source-store.js";
+import { ensureScriptMapping } from "../../../bridge/handlers/shared/script-mapping.js";
 import { toolTextResponse, type ToolTextResponse } from "../../factory.js";
 import { INVALID_CLIENT_ERROR, NO_CLIENT_ERROR } from "../../errors.js";
 
@@ -17,9 +18,9 @@ export type ScriptSearchIndexResult =
   | { ok: true; index: ScriptSearchIndex }
   | { ok: false; response: ToolTextResponse };
 
-export function fetchScriptSearchIndex(
-  options: { allowIncomplete?: boolean } = {}
-): ScriptSearchIndexResult {
+export async function fetchScriptSearchIndex(
+  options: { allowIncomplete?: boolean; startMapping?: boolean } = {}
+): Promise<ScriptSearchIndexResult> {
   const selectedClientId = getActiveClientId();
   const target = resolveTargetClient(selectedClientId);
 
@@ -29,6 +30,8 @@ export function fetchScriptSearchIndex(
       response: selectedClientId ? INVALID_CLIENT_ERROR : NO_CLIENT_ERROR,
     };
   }
+
+  if (options.startMapping !== false) await ensureScriptMapping(target);
 
   const index = getScriptSourceIndex({
     clientId: target.clientId,

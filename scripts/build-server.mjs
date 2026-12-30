@@ -22,14 +22,20 @@ try {
   console.error("TypeScript is missing. Run npm install --include=dev --ignore-scripts, then retry the build.");
   process.exit(1);
 }
+const adapterName = process.platform === "win32" ? "roblox-mcp-adapter.exe" : "roblox-mcp-adapter";
+const reuseAdapter = process.argv.includes("--reuse-adapter");
+if (reuseAdapter && !fs.existsSync(path.join(root, "adapter", "target", "release", adapterName))) {
+  console.error("--reuse-adapter needs an adapter that was built before.");
+  process.exit(1);
+}
 let cargo;
 try {
-  cargo = resolveCargoCommand();
+  if (!reuseAdapter) cargo = resolveCargoCommand();
 } catch (error) {
   console.error(error.message);
   process.exit(1);
 }
-const native = spawnSync(cargo.command, ["build", "--release", "--locked", "--manifest-path", path.join(root, "adapter", "Cargo.toml")],
+const native = reuseAdapter ? { status: 0 } : spawnSync(cargo.command, ["build", "--release", "--locked", "--manifest-path", path.join(root, "adapter", "Cargo.toml")],
   { cwd: root, env: cargo.env, stdio: "inherit" });
 if (native.error) console.error(`Rust toolchain required: ${native.error.message}`);
 if (native.status !== 0) process.exit(native.status || 1);
@@ -42,9 +48,8 @@ const compile = spawnSync(
 );
 if (compile.status !== 0) process.exit(compile.status || 1);
 
-const adapterBinary = process.platform === "win32" ? "roblox-mcp-adapter.exe" : "roblox-mcp-adapter";
-fs.copyFileSync(path.join(root, "adapter", "target", "release", adapterBinary), path.join(outputDir, adapterBinary));
-fs.chmodSync(path.join(outputDir, adapterBinary), 0o755);
+fs.copyFileSync(path.join(root, "adapter", "target", "release", adapterName), path.join(outputDir, adapterName));
+fs.chmodSync(path.join(outputDir, adapterName), 0o755);
 
 for (const extension of [".js", ".d.ts"]) {
   const indexEntry = path.join(outputDir, `index${extension}`);
@@ -71,23 +76,3 @@ const copy = spawnSync(
   }
 );
 if (copy.status !== 0) process.exit(copy.status || 1);
-
-const updaterDir = path.join(outputDir, "updater");
-fs.mkdirSync(updaterDir, { recursive: true });
-for (const filename of [
-  "dashboard-startup-worker.mjs",
-  "dashboard-update-git.mjs",
-  "dashboard-update-worker.mjs",
-  "dashboard-update-runtime.mjs",
-  "legacy-runtime-migration.mjs",
-  "package-command.mjs",
-  "repository-source.mjs",
-  "update-command.mjs",
-  "update-runner.mjs",
-  "update-source.mjs",
-]) {
-  fs.copyFileSync(
-    path.join(root, "scripts", filename),
-    path.join(updaterDir, filename)
-  );
-}

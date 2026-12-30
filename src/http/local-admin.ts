@@ -15,7 +15,7 @@ export function isLoopbackAddress(address: string | undefined): boolean {
   );
 }
 
-function requestIsSameOrigin(req: IncomingMessage): boolean {
+function requestIsSameOrigin(req: IncomingMessage, allowRemoteHost = false): boolean {
   const fetchSite = req.headers["sec-fetch-site"];
   if (typeof fetchSite === "string" && fetchSite !== "same-origin" && fetchSite !== "none") {
     return false;
@@ -30,11 +30,12 @@ function requestIsSameOrigin(req: IncomingMessage): boolean {
   } catch {
     return false;
   }
-  if (!isLoopbackAddress(hostName)) return false;
+  if (!allowRemoteHost && !isLoopbackAddress(hostName)) return false;
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host === host;
+    // Executors open WebSockets with a ws: origin; browsers never send one.
+    return ["http:", "https:", "ws:", "wss:"].includes(parsed.protocol) && parsed.host === host;
   } catch {
     return false;
   }
@@ -48,6 +49,21 @@ function tokensMatch(received: string): boolean {
 
 export function canIssueLocalAdminToken(req: IncomingMessage): boolean {
   return isLoopbackAddress(req.socket.remoteAddress) && requestIsSameOrigin(req);
+}
+
+/** Other devices can run code in the game through this server, so they are let in only on request. */
+export function remoteAccessAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ROBLOX_MCP_ALLOW_REMOTE === "1";
+}
+
+/** Rejects other devices and pages of other sites. */
+export function isTrustedRequest(req: IncomingMessage, allowRemote = remoteAccessAllowed()): boolean {
+  const trusted = (allowRemote || isLoopbackAddress(req.socket.remoteAddress)) && requestIsSameOrigin(req, allowRemote);
+  if (!trusted) {
+    const { host, origin } = req.headers;
+    console.error(`[Access] Refused ${req.method} ${req.url} from ${req.socket.remoteAddress} (host=${host}, origin=${origin}).`);
+  }
+  return trusted;
 }
 
 export function getLocalAdminToken(): string {

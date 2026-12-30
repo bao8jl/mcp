@@ -14,7 +14,7 @@ export default function register(server: McpServer): void {
     {
       title: "Take a screenshot of a Roblox window",
       description:
-        "Capture an actual OS screenshot of a Roblox window via Windows APIs, or X11/XWayland + ffmpeg on Linux (native Wayland on KDE Plasma focuses the window and uses Spectacle). Returns a downscaled JPEG to limit vision-token cost. Provide pid when multiple windows are open; secondary servers relay capture to the primary host.",
+        "Capture an actual OS screenshot of a Roblox window via Windows APIs. Returns a downscaled JPEG to limit vision-token cost. Provide pid when multiple windows are open; secondary servers relay capture to the primary host.",
       inputSchema: z.object({
         pid: z
           .number()
@@ -61,7 +61,7 @@ export default function register(server: McpServer): void {
             {
               type: "text" as const,
               text:
-                "Error: The screenshot-window tool is only available on Windows and Linux. The current platform is: " +
+                "Error: The screenshot-window tool is only available on Windows. The current platform is: " +
                 process.platform,
             },
           ],

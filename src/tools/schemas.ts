@@ -15,3 +15,11 @@ export const maxOutputCharsSchema = z
   )
   .optional()
   .default(6000);
+
+export const waitSecondsSchema = z
+  .number()
+  .min(0)
+  .max(60)
+  .describe("How long to wait for the code to finish or fail before returning (default: 2, max: 60).")
+  .optional()
+  .default(2);

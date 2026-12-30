@@ -23,6 +23,7 @@ import {
   failProgressJob,
   updateProgressJob,
 } from "../../../semantic/progress.js";
+import { ensureScriptMapping } from "../../../bridge/handlers/shared/script-mapping.js";
 import { readJsonBody } from "../../body.js";
 import { formatToolText, sourceWithThreadContext } from "../../../tools/factory.js";
 
@@ -138,6 +139,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       const query = params.query as string;
       if (!query) return jsonErr(res, "Missing 'query' parameter.");
 
+      await ensureScriptMapping(target);
       const index = getScriptSourceIndex({
         clientId: target.clientId,
         placeId: target.placeId,
@@ -216,6 +218,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       const query = params.query as string;
       if (!query) return jsonErr(res, "Missing 'query' parameter.");
 
+      await ensureScriptMapping(target);
       const index = getScriptSourceIndex({
         clientId: target.clientId,
         placeId: target.placeId,
