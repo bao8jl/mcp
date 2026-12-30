@@ -13,7 +13,6 @@ const HTTP_CLIENT_RETENTION_MS = HTTP_POLL_TIMEOUT * 2;
 export const WS_CLIENT_RETENTION_MS = 60000;
 
 let activeClientId: string | undefined = undefined;
-let activeClientIsRemote = false;
 
 export interface ClientSelection {
   clientId?: string;
@@ -45,7 +44,7 @@ function removeClient(clientId: string, reason: string): void {
   if (entry.ws) wsToClientId.delete(entry.ws);
   entry.pendingPollResolve?.([]);
   clientRegistry.delete(clientId);
-  if (!activeClientIsRemote && activeClientId === clientId) activeClientId = undefined;
+  if (activeClientId === clientId) activeClientId = undefined;
   clearScriptSourceIndex(clientId);
   clearDecompilerHealthForClient(clientId);
   clearExecutions(clientId);
@@ -116,17 +115,15 @@ export function getActiveClientId(): string | undefined {
   const context = toolClientContext.getStore();
   if (context) return context.clientId;
   if (!activeClientId) return undefined;
-  if (activeClientIsRemote) return activeClientId;
   const active = clientRegistry.get(activeClientId);
   if (!active || !isClientActive(active)) {
     activeClientId = undefined;
-    activeClientIsRemote = false;
     return undefined;
   }
   return activeClientId;
 }
 
-export function setActiveClientId(clientId: string, options: { remote?: boolean } = {}): void {
+export function setActiveClientId(clientId: string): void {
   const context = toolClientContext.getStore();
   if (context) {
     context.selection.clientId = clientId;
@@ -134,14 +131,12 @@ export function setActiveClientId(clientId: string, options: { remote?: boolean 
     return;
   }
   activeClientId = clientId;
-  activeClientIsRemote = options.remote === true;
 }
 
 export function resetRegistry(): void {
   for (const clientId of [...clientRegistry.keys()]) removeClient(clientId, "reset");
   wsToClientId.clear();
   activeClientId = undefined;
-  activeClientIsRemote = false;
 }
 
 export function registerClient(info: {

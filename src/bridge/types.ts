@@ -1,7 +1,5 @@
 import type { WebSocket } from "ws";
 
-export type InstanceRole = "primary" | "secondary";
-
 export interface RobloxClient {
   clientId: string;
   sessionId?: string;

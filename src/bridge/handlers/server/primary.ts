@@ -3,17 +3,13 @@ import { WebSocketServer } from "ws";
 import { WS_PORT } from "../../../config.js";
 import { isTrustedRequest } from "../../../http/local-admin.js";
 import { dispatchHttp, dispatchWs, loadRoutes } from "../../../http/router.js";
-import {
-  resetPrimaryState,
-  setInstanceRole,
-} from "../shared/communication.js";
+import { resetPrimaryState } from "../shared/communication.js";
 import { resetRegistry } from "../shared/registry.js";
 
 export async function startAsPrimary(): Promise<void> {
   await loadRoutes();
 
   return new Promise((resolve, reject) => {
-    setInstanceRole("primary");
     resetRegistry();
     resetPrimaryState();
 

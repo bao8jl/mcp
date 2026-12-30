@@ -3,7 +3,6 @@ import { WebSocket } from "ws";
 import { TOOL_RESPONSE_TIMEOUT } from "../../../config.js";
 import type {
   DispatchResult,
-  InstanceRole,
   RobloxClient,
   RobloxResponse,
   ResponseResolver,
@@ -13,43 +12,11 @@ import { completeExecution, recordExecution, type ExecutionOrigin } from "./exec
 
 const MAX_PENDING_HTTP_COMMANDS = 100;
 
-// ─── Instance role ────────────────────────────────────────────────────────────
-let instanceRole: InstanceRole = "primary";
-
-export function getInstanceRole(): InstanceRole {
-  return instanceRole;
-}
-
-export function setInstanceRole(role: InstanceRole): void {
-  instanceRole = role;
-}
-
-// ─── Primary-mode routing state ───────────────────────────────────────────────
+// ─── Pending requests ─────────────────────────────────────────────────────────
 export const httpResponseResolvers: Map<string, ResponseResolver> = new Map();
-
-export const relayClients: Set<WebSocket> = new Set();
-export const relayRequestOrigin: Map<string, WebSocket> = new Map();
-
-// ─── Secondary-mode routing state ─────────────────────────────────────────────
-let relaySocket: WebSocket | null = null;
-export const secondaryResponseResolvers: Map<string, ResponseResolver> = new Map();
-
-export function getRelaySocket(): WebSocket | null {
-  return relaySocket;
-}
-
-export function setRelaySocket(ws: WebSocket | null): void {
-  relaySocket = ws;
-}
 
 export function resetPrimaryState(): void {
   httpResponseResolvers.clear();
-  relayClients.clear();
-  relayRequestOrigin.clear();
-}
-
-export function resetSecondaryState(): void {
-  secondaryResponseResolvers.clear();
 }
 
 // ─── Low-level send ───────────────────────────────────────────────────────────
@@ -89,12 +56,7 @@ export function GetResponseOfIdFromClient(
     };
 
     timeout = setTimeout(() => {
-      if (instanceRole === "secondary") {
-        secondaryResponseResolvers.delete(id);
-      } else {
-        httpResponseResolvers.delete(id);
-      }
-
+      httpResponseResolvers.delete(id);
       resolveOnce({
         id,
         output: undefined,
@@ -103,10 +65,6 @@ export function GetResponseOfIdFromClient(
       });
     }, timeoutMs);
 
-    if (instanceRole === "secondary") {
-      secondaryResponseResolvers.set(id, resolveOnce);
-      return;
-    }
     httpResponseResolvers.set(id, resolveOnce);
   });
 }
@@ -119,19 +77,6 @@ export function SendArbitraryDataToClient(
   clientId: string | undefined = getActiveClientId(),
   origin: ExecutionOrigin = "mcp"
 ): DispatchResult {
-  if (instanceRole === "secondary") {
-    if (!relaySocket || relaySocket.readyState !== WebSocket.OPEN) return null;
-    const requestId = id ?? crypto.randomUUID();
-    const message = {
-      id: requestId,
-      ...data,
-      type,
-      ...(clientId ? { targetClientId: clientId } : {}),
-    };
-    relaySocket.send(JSON.stringify(message));
-    return requestId;
-  }
-
   const target = resolveTargetClient(clientId);
   if (!target) return clientId !== undefined ? "INVALID_CLIENT" : null;
 
@@ -149,16 +94,6 @@ export function handleRobloxResponse(data: RobloxResponse): void {
   if (!data.id) return;
   completeExecution(data);
 
-  // If the request originated from a relayed secondary, forward it back.
-  const originRelay = relayRequestOrigin.get(data.id);
-  if (originRelay && originRelay.readyState === WebSocket.OPEN) {
-    originRelay.send(JSON.stringify(data));
-    relayRequestOrigin.delete(data.id);
-    return;
-  }
-  relayRequestOrigin.delete(data.id);
-
-  // Otherwise it's a local primary request.
   const resolver = httpResponseResolvers.get(data.id);
   if (resolver) {
     resolver(data);

@@ -1,4 +1,4 @@
-export type ExecutionOrigin = "mcp" | "relay" | "dashboard";
+export type ExecutionOrigin = "mcp" | "dashboard";
 export type ExecutionStatus = "pending" | "ok" | "error" | "sent";
 
 export interface ExecutionEntry {

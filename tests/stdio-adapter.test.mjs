@@ -302,10 +302,8 @@ test("concurrent stdio adapters start and share one background core", async (t) 
   const statusResponse = await fetch(`${coreUrl}/api/status`);
   assert.equal(statusResponse.status, 200);
   const status = await statusResponse.json();
-  assert.equal(status.relayPeers, 2);
   assert.equal(status.relayClients, 2);
-  assert.equal(status.mcpSessions, 2);
-  assert.equal(status.legacyRelayClients, 0);
+  assert.equal(status.relayPeerList.length, 2);
 });
 
 test("--baseurl connects the stdio adapter directly to a remote background core", async (t) => {

@@ -11,15 +11,13 @@ import {
   getActiveClientId, setActiveClientId,
 } from "../dist/bridge/handlers/shared/registry.js";
 import {
-  handleRobloxResponse, resetPrimaryState, setInstanceRole,
-  SendArbitraryDataToClient, setRelaySocket, secondaryResponseResolvers,
+  handleRobloxResponse, resetPrimaryState, SendArbitraryDataToClient,
 } from "../dist/bridge/handlers/shared/communication.js";
 import { upsertScriptSources } from "../dist/bridge/handlers/shared/script-source-store.js";
 import { POST as toolPost } from "../dist/http/routes/api/tool.js";
-import { WS as attachRelay } from "../dist/http/routes/mcp-relay.js";
 
-test.beforeEach(() => { resetRegistry(); resetPrimaryState(); setInstanceRole("primary"); });
-test.afterEach(() => { resetRegistry(); resetPrimaryState(); setInstanceRole("primary"); setRelaySocket(null); });
+test.beforeEach(() => { resetRegistry(); resetPrimaryState(); });
+test.afterEach(() => { resetRegistry(); resetPrimaryState(); });
 
 function roblox(name) {
   const id = registerClient({ username: name, userId: 1, placeId: 1, jobId: name, placeName: name, transport: "http" });
@@ -140,7 +138,7 @@ test("implicit dispatch goes to one client, never broadcasts", async () => {
 });
 
 test("explicit HTTP targets win over a connected WebSocket client, including RemoteSpy", async (t) => {
-  const http = roblox("HTTP"), ws = relay(), client = await session(t);
+  const http = roblox("HTTP"), ws = gameSocket(), client = await session(t);
   const wsId = registerClient({ username: "WS", userId: 2, placeId: 2, jobId: "ws", placeName: "WS", transport: "ws", ws });
   await call(client, "set-active-client", { clientId: wsId });
   const pending = call(client, "remote-spy", { operation: "list", clientId: http.clientId });
@@ -157,52 +155,10 @@ test("explicit HTTP targets win over a connected WebSocket client, including Rem
   assert.match(ws.messages.at(-1).source, /WS default/);
 });
 
-function relay() {
+function gameSocket() {
   const socket = new EventEmitter();
   socket.readyState = 1;
   socket.messages = [];
   socket.send = message => socket.messages.push(JSON.parse(message));
   return socket;
 }
-
-test("relay selection only validates, and secondary calls forward session or explicit IDs", async (t) => {
-  const a = roblox("A"), b = roblox("B");
-  const one = relay(), two = relay();
-  attachRelay(one); attachRelay(two);
-  one.emit("message", JSON.stringify({ id: "select-a", type: "set-active-client", targetClientId: a.clientId }));
-  two.emit("message", JSON.stringify({ id: "select-b", type: "set-active-client", targetClientId: b.clientId }));
-  assert.equal(getActiveClientId(), undefined);
-  one.emit("message", JSON.stringify({ id: "do-a", type: "execute", targetClientId: a.clientId }));
-  two.emit("message", JSON.stringify({ id: "do-b", type: "execute", targetClientId: b.clientId }));
-  assert.equal((await nextCommand(a)).id, "do-a");
-  assert.equal((await nextCommand(b)).id, "do-b");
-  one.emit("message", JSON.stringify({ id: "blank", type: "set-active-client", targetClientId: "" }));
-  assert.ok(one.messages.at(-1).error);
-  one.emit("close"); two.emit("close");
-
-  const client = await session(t), socket = relay();
-  setInstanceRole("secondary"); setRelaySocket(socket);
-  await call(client, "execute", { code: "target A", clientId: a.clientId });
-  assert.equal(socket.messages.at(-1).targetClientId, a.clientId);
-  const selected = call(client, "set-active-client", { clientId: b.clientId });
-  for (let i = 0; i < 200 && socket.messages.at(-1).type !== "set-active-client"; i++) await delay(5);
-  const request = socket.messages.at(-1);
-  const resolve = secondaryResponseResolvers.get(request.id);
-  assert.ok(resolve);
-  resolve({ id: request.id, clientId: b.clientId, output: "selected B" });
-  secondaryResponseResolvers.delete(request.id);
-  await selected;
-  await call(client, "execute", { code: "default B" });
-  assert.equal(socket.messages.at(-1).targetClientId, b.clientId);
-
-  const fetches = [];
-  t.mock.method(globalThis, "fetch", async (_url, options) => {
-    fetches.push(JSON.parse(options.body));
-    return { json: async () => ({ result: "cached" }) };
-  });
-  await call(client, "script-grep", { clientId: a.clientId, query: "x" });
-  await call(client, "get-script-content", { clientId: a.clientId, scriptPath: "game.Shared" });
-  assert.deepEqual(fetches.map(x => x.clientId), [a.clientId, a.clientId]);
-  await call(client, "script-grep", { query: "x" });
-  assert.equal(fetches.at(-1).clientId, b.clientId);
-});

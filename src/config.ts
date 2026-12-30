@@ -20,7 +20,6 @@ function readPort(value: string | undefined, fallback: number): number {
 export const WS_PORT = readPort(process.env.ROBLOX_MCP_PORT, 16384);
 
 export const HTTP_POLL_TIMEOUT = 10000;
-export const PROMOTION_JITTER_MAX = 300;
 export const TOOL_RESPONSE_TIMEOUT = 15000;
 
 const args = process.argv.slice(2);

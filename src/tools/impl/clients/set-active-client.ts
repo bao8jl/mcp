@@ -1,16 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
-import crypto from "crypto";
-import { WebSocket } from "ws";
 import { z } from "zod";
-import {
-  getInstanceRole,
-  getRelaySocket,
-  GetResponseOfIdFromClient,
-} from "../../../bridge/handlers/shared/communication.js";
 import { resolveTargetClient, setActiveClientId } from "../../../bridge/handlers/shared/registry.js";
 import { toolTextResponse } from "../../factory.js";
-import { NO_CLIENT_ERROR } from "../../errors.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -33,29 +25,6 @@ export default function register(server: McpServer): void {
     },
     async ({ clientId }) => {
       const normalizedClientId = clientId.trim();
-
-      if (getInstanceRole() === "secondary") {
-        const id = crypto.randomUUID();
-        const socket = getRelaySocket();
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(
-            JSON.stringify({
-              id,
-              type: "set-active-client",
-              targetClientId: normalizedClientId,
-            })
-          );
-          const response = await GetResponseOfIdFromClient(id);
-          if (response?.error || !response?.output) {
-            return toolTextResponse(response?.error ?? "Failed to set active client.", {}, true);
-          }
-          const selectedClientId =
-            typeof response.clientId === "string" ? response.clientId : normalizedClientId;
-          setActiveClientId(selectedClientId, { remote: true });
-          return toolTextResponse(response.output);
-        }
-        return NO_CLIENT_ERROR;
-      }
 
       const target = resolveTargetClient(normalizedClientId);
       if (!target) {
