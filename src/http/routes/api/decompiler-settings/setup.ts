@@ -774,7 +774,7 @@ const latestReleaseCache = new Map<SetupProviderId, { tag: string | null; expire
 
 function resolveLatestReleaseTag(url: string): Promise<string | null> {
   return new Promise((resolve) => {
-    const req = https.request(url, { method: "HEAD", headers: { "User-Agent": "roblox-executor-mcp" } }, (response) => {
+    const req = https.request(url, { method: "HEAD", headers: { "User-Agent": "roblox-mcp" } }, (response) => {
       response.resume();
       const location = response.headers.location;
       resolve(location ? releaseTagFromUrl(new URL(location, url).toString()) : null);

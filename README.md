@@ -1,8 +1,8 @@
-# Roblox Executor MCP
+# Roblox MCP
 
-Personal fork of [upio/roblox-executor-mcp](https://gitlab.com/upio/roblox-executor-mcp) (MIT), cut down to Windows and Claude Code. It lets an agent run code in a Roblox client, read its state, search its scripts, watch remotes and take screenshots. Dashboard: `http://localhost:16384/`.
+An MCP server for Windows and Claude Code. It lets an agent run code in a Roblox client, read its state, search its scripts, watch remotes and take screenshots. Dashboard: `http://localhost:16384/`.
 
-## Changes in this fork
+## What it does
 
 - Only this computer can use the server. Requests from other devices and from pages of other sites are refused; set the environment variable `ROBLOX_MCP_ALLOW_REMOTE=1` on the core to allow other devices.
 - `execute` and `execute-file` report compile errors, and the runtime errors and printed lines of the first seconds (`waitSeconds`). Code is sent as it is written, so directives such as `--!native` and line numbers stay right.
@@ -15,24 +15,22 @@ Personal fork of [upio/roblox-executor-mcp](https://gitlab.com/upio/roblox-execu
 - A message on the screen of the game, such as a kick or a lost connection, is shown with every result.
 - `remote-spy` lists the busiest remotes first and shows the values a remote function returned.
 - `type-text-box` types into the box and nowhere else; `click-button` is a left click and says whether a script listens.
-- Scripts are decompiled on the first search instead of on every join, and sources that only mention a decompiler error are no longer dropped.
+- Scripts are decompiled on the first search, not on every join.
 - Loading the connector again replaces the running one, see [advanced](docs/advanced.md#connector-options).
-- The core starts in a quarter of a second instead of more than one. Screenshots no longer block other calls.
+- The core starts in a quarter of a second, and screenshots do not block other calls.
 - When the core was stopped or updated, the next call starts it, waits for the game and goes through. A call that may have run already is never sent twice. Open chats then ask for the tools again, so they see new ones without a restart.
-- `npm run build` needs no Rust when the adapter was built before, and a build works while chats are open.
-
-Removed: updater, relay between several servers, installers and guides for other clients, setup for other devices in the dashboard, Linux screenshots, semantic search as a tool, research files.
-
-To take over changes of the original project: `git fetch upstream`, then merge or pick commits of `upstream/main` and build again.
+- A build works while chats are open.
 
 ## Setup
 
 Needs Node.js 24 and an executor with `loadstring`, `request` and preferably `WebSocket`.
 
 ```bash
+git clone https://github.com/bao8jl/mcp.git
+cd mcp
 npm ci --ignore-scripts
-npm run build          # reuses adapter/target/release/roblox-mcp-adapter.exe
-npm run build:adapter  # builds that file; needs Rust
+npm run build:adapter  # the first time and after changes in adapter/; needs Rust
+npm run build          # after other changes; reuses the built adapter
 ```
 
 `npm run build:connector` joins `connector-src/` into `connector.luau`; needs darklua. The tests of the connector also need the `luau` command; without the two they are skipped.
@@ -57,4 +55,4 @@ The server runs any code it is given in the game. It accepts only this computer;
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), based on a project by upio.

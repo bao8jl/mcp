@@ -1271,7 +1271,6 @@ if c.failedResync then c.failedResync:Schedule(h)end
 h.errorMessage=tostring(e or"unknown error")
 h.prepared=nil
 h.script=nil
-
 if f~=false then c:Publish()end
 return true
 end

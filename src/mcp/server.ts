@@ -4,7 +4,7 @@ import { SERVER_NAME } from "../config.js";
 import { registerAllTools } from "../tools/index.js";
 
 const INSTRUCTIONS = [
-  "Roblox executor MCP server. Recommended workflow to keep results small and accurate:",
+  "Roblox MCP server. Recommended workflow to keep results small and accurate:",
   "1. Call list-clients to discover clients. Pass clientId on each Roblox tool call for concurrent multi-client work; set-active-client sets only this MCP session's default. OS window tools use pid instead.",
   "2. Explore structure cheaply first: get-descendants-tree (summaryOnly) or search-instances with a tight selector and low limit; widen only when needed.",
   "3. Find code with script-grep (exact identifiers/regex); then read just the relevant range with get-script-content (use startLine/endLine).",
