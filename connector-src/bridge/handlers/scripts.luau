@@ -1,37 +1,36 @@
 return function(context, Bridge)
+local assert = require("../../utils/assert")
 local ScriptMappingPipeline = context.ScriptMappingPipeline
 local GetScriptByDebugId = context.GetScriptByDebugId
 local DecompileScriptSource = context.DecompileScriptSource
 local QueueMappedScriptSource = context.QueueMappedScriptSource
+local Resolve = context.Resolve
 
-    Bridge:BindToTypeRaw("get-script-content", function(data)
-        local source
+    --// The whole source; the server cuts it to the wanted lines \\--
+    Bridge:BindToType("get-script-content", function(data)
         local scriptInstance
-
-        --// Handle GC'd script proxies: debugId is passed directly, skip loadstring \\--
         if data.debugId then
+            --// A script that is no longer in the game has no path, only the id from the index \\--
             scriptInstance = GetScriptByDebugId(data.debugId)
             assert(scriptInstance, "No live script instance found for ScriptProxy with DebugId: " .. tostring(data.debugId))
         else
             setthreadidentity(8)
-            scriptInstance = loadstring(data.source)()
-
+            scriptInstance = if data.path then Resolve(data.path) else assert(loadstring(data.source, "=mcp"))()
             assert(typeof(scriptInstance) == "Instance", "Script instance is not an instance.")
-            assert(scriptInstance:IsA("LuaSourceContainer"), "Script instance is not a LuaSourceContainer (Script, LocalScript, or ModuleScript).")
+            assert(scriptInstance:IsA("LuaSourceContainer"), scriptInstance:GetFullName() .. " is a " .. scriptInstance.ClassName .. ", not a script.")
             assert(not (
                 scriptInstance.ClassName == "Script" and
                 scriptInstance.RunContext ~= Enum.RunContext.Client
             ), "Script instance is a server-only Script.")
         end
 
-        local scriptHash
-        source, _, scriptHash = DecompileScriptSource(
+        local source, reason, scriptHash = DecompileScriptSource(
             scriptInstance,
             nil,
             ScriptMappingPipeline.generation,
             ScriptMappingPipeline.clientId
         )
-        assert(source, "Failed to decompile script.")
+        assert(source, "Failed to decompile script: " .. tostring(reason))
 
         local debugId = scriptInstance:GetDebugId()
         local mappingJob = ScriptMappingPipeline.jobs[debugId]
@@ -44,38 +43,6 @@ local QueueMappedScriptSource = context.QueueMappedScriptSource
                 debugId
             )
         end
-
-        --// Line range support with bounded default preview \\--
-        local lines = {}
-        local pos = 1
-        local len = #source
-        while pos <= len do
-            local newlinePos = source:find("\n", pos, true)
-            if newlinePos then
-                table.insert(lines, source:sub(pos, newlinePos - 1))
-                pos = newlinePos + 1
-            else
-                table.insert(lines, source:sub(pos))
-                break
-            end
-        end
-
-        local totalLines = #lines
-        local maxLines = math.max(1, math.min(tonumber(data.maxLines) or 200, 2000))
-        local startLine = data.startLine and math.max(1, math.min(data.startLine, totalLines)) or 1
-        local requestedEndLine = data.endLine and math.max(startLine, math.min(data.endLine, totalLines)) or totalLines
-        local endLine = math.min(requestedEndLine, startLine + maxLines - 1)
-
-        local sliced = {}
-        for i = startLine, endLine do
-            table.insert(sliced, lines[i])
-        end
-
-        local footer = ""
-        if endLine < requestedEndLine then
-            footer = "\n-- Output truncated to " .. maxLines .. " lines. Rerun with startLine=" .. (endLine + 1) .. " or a tighter range to continue."
-        end
-
-        return "-- Lines " .. startLine .. "-" .. endLine .. " of " .. totalLines .. "\n" .. table.concat(sliced, "\n") .. footer
+        return source
     end)
 end

@@ -1,4 +1,6 @@
 return function(context, Bridge)
+local Console = context.Console
+local Encode = context.Encode
 local LogService = context.LogService
 
     local function Compile(source, name)
@@ -7,16 +9,18 @@ local LogService = context.LogService
         return chunk
     end
 
-    Bridge:BindToTypeRaw("execute", function(data)
+    Bridge:BindToType("execute", function(data)
         local name = string.match(tostring(data.label or "mcp"), "([^/\\]+)$") or "mcp"
         local chunk = Compile(data.source, name)
-        local finished, failure = false, nil
+        local printedBefore = Console.count
+        local status, failure = "running", nil
         task.defer(function()
-            setthreadidentity(8)
+            setthreadidentity(data.threadContext or 8)
             local ok, message = xpcall(chunk, function(message)
-                return debug.traceback(tostring(message), 2)
+                -- The last line of the trace is this connector.
+                return (string.gsub(debug.traceback(tostring(message), 2), "\n[^\n]*\n*$", ""))
             end)
-            finished = true
+            status = if ok then "finished" else "failed"
             if not ok then
                 failure = message
                 -- Keep the error in the console, as if the script had not been watched.
@@ -25,95 +29,33 @@ local LogService = context.LogService
         end)
 
         local deadline = os.clock() + math.clamp(tonumber(data.waitSeconds) or 2, 0, 60)
-        while not finished and os.clock() < deadline do
+        while status == "running" and os.clock() < deadline do
             task.wait()
         end
-        if failure then error(failure, 0) end
-        return finished and "finished" or "running"
+        return status, { error = failure, printed = Console:Since(printedBefore) }
     end)
 
-    Bridge:BindToTypeRaw("start-script-mapping", function()
+    Bridge:BindToType("start-script-mapping", function()
         return context.RequestScriptMapping()
     end)
 
-    Bridge:BindToTypeRaw("get-console-output", function(data)
-        local limit = math.max(1, math.min(tonumber(data.limit) or 20, 200))
-        local logsOrder = data.logsOrder or "NewestFirst"
-        local filter = data.filter
-        local hasFilter = typeof(filter) == "string" and filter ~= ""
-        local summaryOnly = data.summaryOnly == true
-
-        local logs = LogService:GetLogHistory()
-        local results = {}
-        local matchedCount = 0
-        local countsByLevel = {}
-
-        local function matchesFilter(logEntry)
-            if not hasFilter then return true end
-            return string.find(logEntry.message, filter, 1, true) ~= nil
-        end
-
-        local MAX_LOG_MESSAGE_CHARS = 500
-        local function formatLogMessage(message)
-            local output = tostring(message or "")
-            if #output > MAX_LOG_MESSAGE_CHARS then
-                output = string.sub(output, 1, MAX_LOG_MESSAGE_CHARS)
-                    .. "…(+" .. (#output - MAX_LOG_MESSAGE_CHARS) .. " chars omitted)"
-            end
-            return output
-        end
-
-        if logsOrder == "NewestFirst" then
-            for i = #logs, 1, -1 do
-                local logEntry = logs[i]
-                if not matchesFilter(logEntry) then continue end
-                
-                matchedCount += 1
-                local levelName = logEntry.messageType and logEntry.messageType.Name or "Unknown"
-                countsByLevel[levelName] = (countsByLevel[levelName] or 0) + 1
-                if #results < limit then
-                    table.insert(results, logEntry)
-                end
-            end
-        else
-            for _, logEntry in logs do
-                if not matchesFilter(logEntry) then continue end
-                
-                matchedCount += 1
-                local levelName = logEntry.messageType and logEntry.messageType.Name or "Unknown"
-                countsByLevel[levelName] = (countsByLevel[levelName] or 0) + 1
-                if #results < limit then
-                    table.insert(results, logEntry)
-                end
-            end
-        end
-
-        local outputLines = {}
-        if summaryOnly then
-            table.insert(outputLines, string.format("Matched %d logs.", matchedCount))
-            for levelName, count in countsByLevel do
-                table.insert(outputLines, string.format("%s: %d", levelName, count))
-            end
-            return table.concat(outputLines, "\n")
-        end
-
-        table.insert(outputLines, string.format("Displaying %d/%d logs:", #results, matchedCount))
-
-        for _, logEntry in results do
-            table.insert(outputLines, string.format(
-                "[%s t=%s] %s",
-                logEntry.messageType.Name, tostring(logEntry.timestamp),
-                formatLogMessage(logEntry.message)
-            ))
-        end
-
-        return table.concat(outputLines, "\n")
+    Bridge:BindToType("get-console-output", function(data)
+        return Console:Report(LogService:GetLogHistory(), {
+            limit = math.clamp(tonumber(data.limit) or 20, 1, 200),
+            level = data.level,
+            filter = data.filter,
+            sinceSeconds = data.sinceSeconds,
+            oldestFirst = data.logsOrder == "OldestFirst",
+            summaryOnly = data.summaryOnly == true,
+        })
     end)
 
     Bridge:BindToType("get-data-by-code", function(data)
+        local chunk = Compile(data.source, "mcp")
+        local printedBefore = Console.count
+        setthreadidentity(data.threadContext or 8)
+        local values = table.pack(chunk())
         setthreadidentity(8)
-        local dataOutput = table.pack(Compile(data.source, "mcp")())
-
-        return dataOutput
+        return Encode.values(values, data.maxStringChars), { printed = Console:Since(printedBefore) }
     end)
 end

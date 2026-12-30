@@ -9,15 +9,24 @@ export default function register(server: McpServer): void {
     server,
     "get-console-output",
     {
-      title: "Get the roblox developer console output from the Roblox Game Client",
+      title: "Get the console output of the Roblox Game Client",
       description:
-        "Read recent Roblox developer console logs from the active client. Use limit and logsOrder to control volume and ordering.",
+        "Read the console of the active client: the log history of the game, and what code run through this server printed. Equal lines are shown once with a count and the age of the newest.",
       inputSchema: z.object({
         limit: z
           .number()
-          .describe("Maximum number of results to return (default: 10, to avoid overwhelming output)")
+          .describe("Maximum number of different lines to return (default: 10, max: 200)")
           .optional()
           .default(10),
+        level: z
+          .enum(["Output", "Info", "Warning", "Error"])
+          .describe("Only lines of this level.")
+          .optional(),
+        sinceSeconds: z
+          .number()
+          .positive()
+          .describe("Only lines of the last seconds, for example since the last execute.")
+          .optional(),
         logsOrder: z
           .enum(["NewestFirst", "OldestFirst"])
           .describe("The order of the logs to return (default: NewestFirst)")
@@ -25,7 +34,7 @@ export default function register(server: McpServer): void {
           .default("NewestFirst"),
         filter: z
           .string()
-          .describe("Optional string filter; only logs containing this text are returned")
+          .describe("Only lines that contain this text, in upper or lower case")
           .optional(),
         summaryOnly: z
           .boolean()
@@ -35,13 +44,13 @@ export default function register(server: McpServer): void {
         maxOutputChars: maxOutputCharsSchema,
       }),
     },
-    async ({ limit, logsOrder, filter, summaryOnly, maxOutputChars }) =>
+    async ({ limit, level, sinceSeconds, logsOrder, filter, summaryOnly, maxOutputChars }) =>
       sendAndWait({
         type: "get-console-output",
-        data: { limit, logsOrder, filter, summaryOnly },
+        data: { limit, level, sinceSeconds, logsOrder, filter, summaryOnly },
         maxOutputChars,
         stampClient: true,
-        truncationHint: "Rerun get-console-output with a filter, lower limit, or summaryOnly=true.",
+        truncationHint: "Rerun get-console-output with a filter, level, sinceSeconds or lower limit.",
         failureMessage: (response) => "Failed to get console output: " + describeResponse(response),
       })
   );

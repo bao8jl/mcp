@@ -444,6 +444,9 @@ local function StartScriptMapping(clientId)
 end
 
 local function ResetScriptMappingState(clientId)
+    for _, job in ScriptMappingPipeline.jobs do
+        if job.destroyingConnection then job.destroyingConnection:Disconnect() end
+    end
     local previousDescendantConnection = ScriptMappingPipeline.descendantConnection
     local nextGeneration = ScriptMappingPipeline.generation + 1
     local session = UploadSession.new(

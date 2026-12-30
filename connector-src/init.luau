@@ -27,6 +27,7 @@ local CorePackages: CorePackages = cloneref(game:GetService("CorePackages"))
 local ScriptContext: ScriptContext = cloneref(game:GetService("ScriptContext"))
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 local LogService: LogService = cloneref(game:GetService("LogService"))
+local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 local Players: Players = cloneref(game:GetService("Players"))
 
 --// Libraries \\--
@@ -55,72 +56,16 @@ do
 end
 
 --// Functions \\--
+local Encode = require("./utils/encode")
+local Resolve = require("./utils/resolve")
 local getscriptbytecode = getscriptbytecode or function(_) error("Unable to get script bytecode.") end
 local GetScriptHash = type(getscripthash) == "function" and getscripthash or nil
 local BuiltInDecompile = type(decompile) == "function" and decompile or nil
 
-local LuaEncode = loadstring(game:HttpGet("https://raw.githubusercontent.com/chadhyatt/LuaEncode/refs/heads/master/src/LuaEncode.lua"))()
-
---// Bounded serialization: cap depth / entries / string length and render
---// Instances as their path so structured tool responses can't flood the
---// model context with raw dumps before the server-side char limit applies. \\--
-local SANITIZE_MAX_DEPTH = 8
-local SANITIZE_MAX_ENTRIES = 200
-local SANITIZE_MAX_STRING = 500
-
-local function SanitizeForOutput(value, depth, seen, maxString)
-    maxString = maxString or SANITIZE_MAX_STRING
-    depth = depth or 0
-    local valueType = typeof(value)
-
-    if valueType == "Instance" then
-        local ok, full = pcall(function() return value:GetFullName() end)
-        return ok and full or tostring(value)
-    elseif valueType == "string" then
-        if #value > maxString then
-            return string.sub(value, 1, maxString)
-                .. "...(+" .. (#value - maxString) .. " chars omitted)"
-        end
-        return value
-    elseif valueType == "number" or valueType == "boolean" or valueType == "nil" then
-        return value
-    elseif valueType ~= "table" then
-        -- functions, userdata, threads, Vector3, CFrame, etc.
-        return tostring(value)
-    end
-
-    if depth >= SANITIZE_MAX_DEPTH then
-        return "<table: max depth reached>"
-    end
-
-    seen = seen or {}
-    if seen[value] then
-        return "<cyclic table>"
-    end
-    seen[value] = true
-
-    local result = {}
-    local count = 0
-    local omitted = 0
-    for k, v in pairs(value) do
-        if count >= SANITIZE_MAX_ENTRIES then
-            omitted += 1
-            continue
-        end
-        count += 1
-        local key = k
-        if typeof(k) ~= "string" and typeof(k) ~= "number" then
-            key = tostring(k)
-        end
-        result[key] = SanitizeForOutput(v, depth + 1, seen, maxString)
-    end
-    if omitted > 0 then
-        result["__omitted"] = omitted .. " more entries omitted"
-    end
-
-    seen[value] = nil
-    return result
-end
+--// All code the connector loads shares its globals, so what that code prints is kept here \\--
+local Console = require("./utils/console")(function() return DateTime.now().UnixTimestampMillis / 1000 end)
+print = Console:Recorder("Output", getgenv().print or print)
+warn = Console:Recorder("Warning", getgenv().warn or warn)
 
 --// Strip the decompiler banner line (e.g. "-- Decompiled with lua.expert")
 --// so it doesn't repeat as noise across every script read/grep/search. \\--
@@ -166,20 +111,28 @@ local function GetStableClientSessionId()
     return getgenv().MCP_ClientSessionId
 end
 
+--// The name comes from the web: it is asked for until it is known, and never holds the connection up for long \\--
+local PlaceName
+local function WaitForPlaceName()
+    if PlaceName then return end
+    local thread = task.spawn(function()
+        local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, game.PlaceId)
+        if ok then PlaceName = info.Name end
+    end)
+    local deadline = os.clock() + 2
+    while coroutine.status(thread) ~= "dead" and os.clock() < deadline do task.wait(0.05) end
+end
+
 local function GetRegistrationInfo()
     local player = Players.LocalPlayer
-    local placeName = "Unknown"
-    pcall(function()
-        local productInfo = MarketplaceService:GetProductInfo(game.PlaceId)
-        placeName = productInfo.Name
-    end)
+    WaitForPlaceName()
     return {
         type = "register",
         username = player and player.Name or "Unknown",
         userId = player and player.UserId or 0,
         placeId = game.PlaceId,
         jobId = game.JobId,
-        placeName = placeName,
+        placeName = PlaceName or "Unknown",
         sessionId = GetStableClientSessionId(),
     }
 end
@@ -190,8 +143,8 @@ local BridgeClient = require("./bridge/client")({
     BridgeURL = BridgeURL,
     WebSocketAvailable = WebSocketAvailable,
     GetRegistrationInfo = GetRegistrationInfo,
-    SanitizeForOutput = SanitizeForOutput,
-    LuaEncode = LuaEncode,
+    GuiService = GuiService,
+    Encode = Encode,
 })
 local CreateBridge = BridgeClient.CreateBridge
 
@@ -272,25 +225,9 @@ local GetScriptByDebugId = MappingLifecycle.GetScriptByDebugId
 local QueueMappedScriptSource = MappingLifecycle.QueueMappedScriptSource
 local DecompileScriptSource = MappingLifecycle.DecompileScriptSource
 
-local function WaitForBridgeClientId(Bridge)
-    local deadline = os.clock() + 5
-    repeat
-        if Bridge.ClientId then
-            return Bridge.ClientId
-        end
-        if not Bridge.Connected then
-            return nil
-        end
-        task.wait(0.05)
-    until os.clock() > deadline
-
-    return nil
-end
-
 require("./bridge/runtime")({
     CreateBridge = CreateBridge,
     RecordBridgeEnded = BridgeClient.RecordBridgeEnded,
-    WaitForBridgeClientId = WaitForBridgeClientId,
     ScriptMappingPipeline = ScriptMappingPipeline,
     StartUploadQueue = StartUploadQueue,
     PublishScriptMappingStatus = PublishScriptMappingStatus,
@@ -305,5 +242,7 @@ require("./bridge/runtime")({
     MarketplaceService = MarketplaceService,
     RobloxReplicatedStorage = RobloxReplicatedStorage,
     VirtualInputManager = VirtualInputManager,
-    LuaEncode = LuaEncode,
+    Console = Console,
+    Encode = Encode,
+    Resolve = Resolve,
 })

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
-import { executeAndReport, sourceWithThreadContext } from "../../factory.js";
+import { executeAndReport } from "../../factory.js";
 import { threadContextSchema, waitSecondsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
@@ -11,12 +11,12 @@ export default function register(server: McpServer): void {
     {
       title: "Execute Code in the Roblox Game Client",
       description:
-        "Execute Luau in the active Roblox client without returning values. Reports compile errors with their line, and runtime errors raised while waiting; later errors appear only in get-console-output. Use get-data-by-code when you need returned values.",
+        "Execute Luau in the active Roblox client. Reports compile errors with their line, and the printed lines and runtime errors until the code ends or waitSeconds is over; later ones are in get-console-output. Use get-data-by-code when you need returned values.",
       inputSchema: z.object({
         code: z
           .string()
           .describe(
-            "The code to execute in the Roblox Game Client. This tool does NOT return output - use get-data-by-code if you need to retrieve data."
+            "The code to execute in the Roblox Game Client. Returned values are ignored; use print or get-data-by-code to retrieve data."
           ),
         threadContext: threadContextSchema,
         waitSeconds: waitSecondsSchema,
@@ -25,7 +25,8 @@ export default function register(server: McpServer): void {
     async ({ code, threadContext, waitSeconds }) => {
       console.error(`Executing code in thread ${threadContext}...`);
       return executeAndReport({
-        source: sourceWithThreadContext(code, threadContext),
+        source: code,
+        threadContext,
         waitSeconds,
         name: "Code",
       });

@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { describeResponse, sendAndWait } from "../../factory.js";
+import { instancePathSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -10,10 +11,10 @@ export default function register(server: McpServer): void {
     {
       title: "Type into a TextBox",
       description:
-        "Enter text into a Roblox TextBox by path. Can simulate keystrokes or set Text directly based on useKeyPress.",
+        "Put text into a Roblox TextBox, then leave the box, so the game sees it as entered.",
       inputSchema: z.object({
-        path: z.string().describe("The instance path to the TextBox"),
-        text: z.string().describe("The string to type into the TextBox"),
+        path: instancePathSchema,
+        text: z.string().describe("The text for the TextBox"),
         enter: z
           .boolean()
           .describe("Whether to press Enter after typing")
@@ -22,21 +23,18 @@ export default function register(server: McpServer): void {
         useKeyPress: z
           .boolean()
           .describe(
-            "If true, simulates real keystrokes using VirtualInputManager / keypress. If false, directly sets the Text property."
+            "Type letter by letter behind the text that is there, instead of replacing the text. Only needed when the game reacts to single letters."
           )
           .optional()
-          .default(true),
+          .default(false),
       }),
     },
     async ({ path, text, enter, useKeyPress }) =>
       sendAndWait({
         type: "type-text-box",
-        data: { path, text, string: text, enter, useKeyPress },
-        failureField: "error",
+        data: { path, text, enter, useKeyPress },
         failureMessage: (response) =>
           "Failed to type into TextBox: " + describeResponse(response),
-        successMessage: (response) =>
-          (response.output as string | undefined) || "Successfully typed into TextBox.",
       })
   );
 }

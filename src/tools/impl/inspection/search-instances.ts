@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { describeResponse, sendAndWait } from "../../factory.js";
-import { maxOutputCharsSchema } from "../../schemas.js";
+import { instancePathSchema, maxOutputCharsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -18,13 +18,7 @@ export default function register(server: McpServer): void {
           .describe(
             "QueryDescendants selector. Supports class (Part), tag (.Tagged), name (#HumanoidRootPart), property ([CanCollide = false]), attribute ([$QuestId]), combinators (> >>), OR (,), :not(), :has(). Chain for AND, e.g. Part.Tagged[Anchored = false]."
           ),
-        root: z
-          .string()
-          .describe(
-            "The root instance to search from (e.g., 'game.Workspace', 'game.ReplicatedStorage'). Defaults to 'game' if not specified."
-          )
-          .optional()
-          .default("game"),
+        root: instancePathSchema.optional().default("game"),
         limit: z
           .number()
           .describe("Maximum number of results to return (default: 20, to avoid overwhelming output)")

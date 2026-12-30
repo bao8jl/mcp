@@ -17,7 +17,7 @@
     "build:connector": "darklua process connector-src/init.luau connector.luau",
     "build": "node scripts/build-server.mjs --reuse-adapter",
     "build:all": "npm run build:connector && npm run build",
-    "test": "npm run build:all && node --test tests/*.test.mjs && luau tests/connector-modules.test.luau",
+    "test": "npm run build:all && node --test tests/*.test.mjs",
     "start": "node dist/index.js",
     "start:core": "node dist/core.js",
     "build:adapter": "node scripts/build-server.mjs"

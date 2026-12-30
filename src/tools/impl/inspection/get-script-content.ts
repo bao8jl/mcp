@@ -3,42 +3,7 @@ import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { clientStampPrefix, describeResponse, sendAndWait, toolTextResponse } from "../../factory.js";
 import { maxOutputCharsSchema } from "../../schemas.js";
-import { fetchScriptSearchIndex, type ScriptSearchDocument } from "./script-sources.js";
-
-const DEFAULT_SCRIPT_MAX_LINES = 80;
-const HARD_SCRIPT_MAX_LINES = 2000;
-
-function normalizeMaxLines(maxLines: number): number {
-  if (!Number.isFinite(maxLines)) return DEFAULT_SCRIPT_MAX_LINES;
-  return Math.min(HARD_SCRIPT_MAX_LINES, Math.max(1, Math.floor(maxLines)));
-}
-
-function formatSourceRange(
-  source: string,
-  startLine?: number,
-  endLine?: number,
-  maxLines: number = DEFAULT_SCRIPT_MAX_LINES
-): string {
-  const lines = source.split(/\r?\n/);
-  const totalLines = lines.length;
-  const lineBudget = normalizeMaxLines(maxLines);
-  const start =
-    startLine === undefined
-      ? 1
-      : Math.max(1, Math.min(Math.floor(startLine), totalLines));
-  const requestedEnd =
-    endLine === undefined
-      ? totalLines
-      : Math.max(start, Math.min(Math.floor(endLine), totalLines));
-  const end = Math.min(requestedEnd, start + lineBudget - 1);
-  const truncated = end < requestedEnd;
-  const header = `-- Lines ${start}-${end} of ${totalLines}`;
-  const footer = truncated
-    ? `\n-- Output truncated to ${lineBudget} lines. Rerun with startLine=${end + 1} or a tighter range to continue.`
-    : "";
-
-  return `${header}\n${lines.slice(start - 1, end).join("\n")}${footer}`;
-}
+import { DEFAULT_SCRIPT_MAX_LINES, fetchScriptSearchIndex, formatSourceRange, type ScriptSearchDocument } from "./script-sources.js";
 
 function findStoredScript(
   scripts: ScriptSearchDocument[],
@@ -130,19 +95,10 @@ export default function register(server: McpServer): void {
         }
       }
 
-      const data = scriptProxyMatch
-        ? { debugId: scriptProxyMatch[1], startLine, endLine, maxLines }
-        : {
-            source:
-              scriptGetterSource === undefined ? `return ${scriptPath}` : scriptGetterSource,
-            startLine,
-            endLine,
-            maxLines,
-          };
-
       return sendAndWait({
         type: "get-script-content",
-        data,
+        data: scriptProxyMatch ? { debugId: scriptProxyMatch[1] } : { path: scriptPath, source: scriptGetterSource },
+        format: (source) => formatSourceRange(source, startLine, endLine, maxLines),
         maxOutputChars,
         stampClient: true,
         truncationHint: "Rerun get-script-content with startLine/endLine or a smaller maxLines value.",

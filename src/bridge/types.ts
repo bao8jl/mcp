@@ -24,5 +24,9 @@ export interface RobloxResponse {
   timedOut?: boolean;
   /** The client was gone before it could answer. */
   clientLeft?: boolean;
+  /** What the code printed until it answered. */
+  printed?: string;
+  /** The message Roblox shows over the game, for example after a kick. */
+  gameError?: string;
   [key: string]: unknown;
 }

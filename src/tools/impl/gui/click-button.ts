@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { describeResponse, sendAndWait } from "../../factory.js";
+import { instancePathSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -10,14 +11,12 @@ export default function register(server: McpServer): void {
     {
       title: "Click a GuiButton",
       description:
-        "Click a Roblox TextButton or ImageButton by firing its GUI signals. Use when direct UI activation is needed inside the active client.",
+        "Left-click a Roblox TextButton or ImageButton by firing its GUI signals, and report how many listeners each signal has.",
       inputSchema: z.object({
-        path: z.string().describe("The instance path to the Button"),
+        path: instancePathSchema,
         action: z
-          .string()
-          .describe(
-            "The specific signal to fire (e.g., 'Activated', 'MouseButton1Click'). If omitted, fires all standard click signals."
-          )
+          .enum(["Activated", "MouseButton1Down", "MouseButton1Up", "MouseButton1Click", "MouseButton2Down", "MouseButton2Up", "MouseButton2Click"])
+          .describe("Fire only this signal instead of a whole left click.")
           .optional(),
       }),
     },
@@ -25,11 +24,8 @@ export default function register(server: McpServer): void {
       sendAndWait({
         type: "click-button",
         data: { path, action },
-        failureField: "error",
         failureMessage: (response) =>
           "Failed to click Button: " + describeResponse(response),
-        successMessage: (response) =>
-          (response.output as string | undefined) || "Successfully fired click signals on Button.",
       })
   );
 }

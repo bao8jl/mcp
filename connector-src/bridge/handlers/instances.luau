@@ -1,172 +1,114 @@
 return function(context, Bridge)
 local MarketplaceService = context.MarketplaceService
 local RobloxReplicatedStorage = context.RobloxReplicatedStorage
+local Encode = context.Encode
+local Resolve = context.Resolve
+local MaxTreeNodes = 300
+
+    local function Detail(instance)
+        local property
+        if instance:IsA("ValueBase") then
+            property = "Value"
+        elseif instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
+            property = "Text"
+        else
+            return ""
+        end
+        return " " .. property .. " = " .. Encode.value(instance[property], 80)
+    end
+
+    local function Title(instance)
+        local children = #instance:GetChildren()
+        return instance.Name .. " [" .. instance.ClassName .. "]" .. (if children > 0 then " " .. children else "")
+    end
 
     Bridge:BindToType("search-instances", function(data)
-        local rootInstance = loadstring("return " .. data.root)()
-        local instances = rootInstance:QueryDescendants(data.selector)
-        
-        local limit = math.max(1, math.min(tonumber(data.limit) or 20, 100))
-        local results = {}
-        
-        for i, instance in instances do
-            if i > limit then break end
+        local found = Resolve(data.root):QueryDescendants(data.selector)
+        if #found == 0 then return "0 found." end
 
-            local fullName = instance.Name
-            pcall(function() fullName = instance:GetFullName() end)
-
-            table.insert(results, {
-                Name = instance.Name,
-                ClassName = instance.ClassName,
-                Path = fullName,
-                DebugId = instance:GetDebugId()
-            })
+        local limit = math.clamp(tonumber(data.limit) or 20, 1, 100)
+        local lines = { #found .. " found" .. (if #found > limit then ", the first " .. limit .. ":" else ":") }
+        for index = 1, math.min(limit, #found) do
+            local instance = found[index]
+            local ok, detail = pcall(Detail, instance)
+            table.insert(lines, instance:GetFullName() .. " [" .. instance.ClassName .. "]" .. (if ok then detail else ""))
         end
-        
-        return {
-            count = #instances,
-            limited = #instances > limit,
-            results = results
-        }
+        return table.concat(lines, "\n")
     end)
 
     Bridge:BindToType("get-game-info", function(data)
-        local productInfo = MarketplaceService:GetProductInfo(game.PlaceId)
-
-        local info = {
-            PlaceId = game.PlaceId,
-            GameId = game.GameId,
-            PlaceVersion = game.PlaceVersion,
-            PlaceName = productInfo.Name,
-            Creator = productInfo.Creator.Name,
-            CreatorType = tostring(productInfo.Creator.CreatorType),
-            CreatorId = productInfo.Creator.CreatorTargetId,
-            JobId = game.JobId,
-            ServerType = RobloxReplicatedStorage.GetServerType:InvokeServer()
-        }
-
-        -- The marketplace description can be multi-kB of marketing text that is
-        -- pure noise for debugging, so omit it unless explicitly requested.
-        if data.includeDescription == true then
-            info.PlaceDescription = productInfo.Description
+        local info = { PlaceId = game.PlaceId, GameId = game.GameId, PlaceVersion = game.PlaceVersion, JobId = game.JobId }
+        local named, product = pcall(MarketplaceService.GetProductInfo, MarketplaceService, game.PlaceId)
+        if named then
+            info.PlaceName = product.Name
+            info.Creator = product.Creator.Name
+            info.CreatorType = product.Creator.CreatorType
+            info.CreatorId = product.Creator.CreatorTargetId
+            info.PlaceDescription = if data.includeDescription == true then product.Description else nil
+        else
+            info.PlaceName = "unknown: " .. tostring(product)
         end
-
-        return info
+        local typed, serverType = pcall(function() return RobloxReplicatedStorage.GetServerType:InvokeServer() end)
+        info.ServerType = if typed then serverType else "unknown: " .. tostring(serverType)
+        return Encode.value(info, 5000)
     end)
 
     Bridge:BindToType("get-descendants-tree", function(data)
-        local rootInstance = loadstring("return " .. data.root)()
-        assert(typeof(rootInstance) == "Instance", "Root path did not resolve to a valid Instance.")
+        local root = Resolve(data.root)
+        local maxDepth = math.clamp(tonumber(data.maxDepth) or 2, 0, 5)
+        local maxChildren = math.clamp(tonumber(data.maxChildren) or 20, 1, 30)
+        local classFilter = if data.classFilter ~= "" then data.classFilter else nil
+        local lines = { Title(root) }
 
-        local maxDepth = math.max(0, math.min(tonumber(data.maxDepth) or 2, 5))
-        local maxChildren = math.max(1, math.min(tonumber(data.maxChildren) or 20, 30))
-        local classFilter = data.classFilter or ""
-        local hasFilter = classFilter ~= ""
-        local summaryOnly = data.summaryOnly == true
-        local MAX_TREE_NODES = 300
-        local nodeBudget = MAX_TREE_NODES
-        local budgetHit = false
+        if data.summaryOnly == true then
+            local total, counts, classes = 0, {}, {}
+            local function count(parent, depth)
+                if depth > maxDepth then return end
+                for _, child in parent:GetChildren() do
+                    if not classFilter or child:IsA(classFilter) then
+                        total += 1
+                        if not counts[child.ClassName] then table.insert(classes, child.ClassName) end
+                        counts[child.ClassName] = (counts[child.ClassName] or 0) + 1
+                    end
+                    count(child, depth + 1)
+                end
+            end
+            count(root, 1)
+            table.sort(classes, function(left, right)
+                if counts[left] ~= counts[right] then return counts[left] > counts[right] end
+                return left < right
+            end)
+            for index, class in classes do classes[index] = class .. " " .. counts[class] end
+            local kind = if classFilter then " " .. classFilter else ""
+            table.insert(lines, total .. kind .. " below it down to depth " .. maxDepth .. ": " .. table.concat(classes, ", "))
+            return table.concat(lines, "\n")
+        end
 
-        if summaryOnly then
-            local classCounts = {}
-            local visited = 0
-            local matched = 0
-
-            local function walk(instance, depth)
-                if depth > maxDepth then
+        local budget = MaxTreeNodes
+        local function draw(parent, depth)
+            local indent = string.rep("  ", depth)
+            local children, shown = parent:GetChildren(), 0
+            for index, child in children do
+                if shown >= maxChildren or budget <= 0 then
+                    table.insert(lines, indent .. "... " .. #children - index + 1 .. " more")
                     return
                 end
+                local wanted = not classFilter or child:IsA(classFilter)
+                if not wanted and depth >= maxDepth then continue end
 
-                for _, child in instance:GetChildren() do
-                    visited += 1
-                    if not hasFilter or child:IsA(classFilter) then
-                        matched += 1
-                        classCounts[child.ClassName] = (classCounts[child.ClassName] or 0) + 1
-                    end
-                    if depth < maxDepth then
-                        walk(child, depth + 1)
-                    end
-                end
-            end
-
-            walk(rootInstance, 1)
-
-            return {
-                Root = {
-                    Name = rootInstance.Name,
-                    ClassName = rootInstance.ClassName,
-                    ChildCount = #rootInstance:GetChildren(),
-                },
-                MaxDepth = maxDepth,
-                ClassFilter = if hasFilter then classFilter else nil,
-                VisitedDescendants = visited,
-                MatchedDescendants = matched,
-                ClassCounts = classCounts,
-            }
-        end
-
-        local function buildTree(instance, depth)
-            if depth > maxDepth then
-                return nil
-            end
-
-            local children = instance:GetChildren()
-            local childNodes = {}
-            local shown = 0
-            local total = #children
-
-            for _, child in children do
-                if shown >= maxChildren then break end
-                if nodeBudget <= 0 then
-                    budgetHit = true
-                    break
-                end
-
-                if hasFilter and not child:IsA(classFilter) then
-                    -- Even if this child doesn't match, check if any descendant might
-                    -- Only skip if we're at max depth anyway
-                    if depth < maxDepth then
-                        local subtree = buildTree(child, depth + 1)
-                        if subtree and subtree.Children and #subtree.Children > 0 then
-                            table.insert(childNodes, subtree)
-                            shown += 1
-                        end
-                    end
+                table.insert(lines, indent .. Title(child))
+                local before = #lines
+                if depth < maxDepth then draw(child, depth + 1) end
+                -- A child of another class is only shown as the way to one that fits.
+                if not wanted and #lines == before then
+                    table.remove(lines)
                     continue
                 end
-
-                nodeBudget -= 1
-
-                local node = {
-                    Name = child.Name,
-                    ClassName = child.ClassName,
-                    ChildCount = #child:GetChildren()
-                }
-
-                if depth < maxDepth and node.ChildCount > 0 then
-                    local subtree = buildTree(child, depth + 1)
-                    if subtree then
-                        node.Children = subtree.Children
-                    end
-                end
-
-                table.insert(childNodes, node)
                 shown += 1
+                budget -= 1
             end
-
-            return {
-                Name = instance.Name,
-                ClassName = instance.ClassName,
-                ChildCount = total,
-                TruncatedAt = if shown < total then shown else nil,
-                Children = childNodes
-            }
         end
-
-        local tree = buildTree(rootInstance, 0)
-        if budgetHit and typeof(tree) == "table" then
-            tree.Note = "Output capped at " .. MAX_TREE_NODES .. " nodes. Narrow with classFilter, lower maxDepth, or summaryOnly=true."
-        end
-        return tree
+        if maxDepth > 0 then draw(root, 1) end
+        return table.concat(lines, "\n")
     end)
 end

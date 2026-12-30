@@ -23,3 +23,7 @@ export const waitSecondsSchema = z
   .describe("How long to wait for the code to finish or fail before returning (default: 2, max: 60).")
   .optional()
   .default(2);
+
+export const instancePathSchema = z
+  .string()
+  .describe("A path as the other tools show it, such as Players.Name.PlayerGui.Main.Buy, or a Luau expression that returns the instance.");

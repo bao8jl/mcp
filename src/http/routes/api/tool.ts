@@ -23,7 +23,8 @@ import {
 } from "../../../semantic/progress.js";
 import { ensureScriptMapping } from "../../../bridge/handlers/shared/script-mapping.js";
 import { readJsonBody } from "../../body.js";
-import { formatToolText, sourceWithThreadContext } from "../../../tools/factory.js";
+import { formatToolText } from "../../../tools/factory.js";
+import { DEFAULT_SCRIPT_MAX_LINES, formatSourceRange } from "../../../tools/impl/inspection/script-sources.js";
 
 
 interface ToolRequest {
@@ -31,9 +32,6 @@ interface ToolRequest {
   clientId?: string;
   [key: string]: unknown;
 }
-
-const DEFAULT_SCRIPT_MAX_LINES = 80;
-const HARD_SCRIPT_MAX_LINES = 2000;
 
 function jsonOk(res: ServerResponse, data: unknown): void {
   res.writeHead(200, { "Content-Type": "application/json" });
@@ -60,31 +58,6 @@ function resultText(
     maxOutputChars: params.maxOutputChars as number | undefined,
     truncationHint,
   });
-}
-
-function formatSourceRange(
-  source: string,
-  startLine?: number,
-  endLine?: number,
-  maxLines: number = DEFAULT_SCRIPT_MAX_LINES
-): string {
-  const lines = source.split(/\r?\n/);
-  const totalLines = lines.length;
-  const lineBudget = numberParam(maxLines, DEFAULT_SCRIPT_MAX_LINES, 1, HARD_SCRIPT_MAX_LINES);
-  const start =
-    startLine === undefined
-      ? 1
-      : Math.max(1, Math.min(Math.floor(startLine), totalLines));
-  const requestedEnd =
-    endLine === undefined
-      ? totalLines
-      : Math.max(start, Math.min(Math.floor(endLine), totalLines));
-  const end = Math.min(requestedEnd, start + lineBudget - 1);
-  const truncated = end < requestedEnd;
-  const footer = truncated
-    ? `\n-- Output truncated to ${lineBudget} lines. Rerun with startLine=${end + 1} or a tighter range to continue.`
-    : "";
-  return `-- Lines ${start}-${end} of ${totalLines}\n${lines.slice(start - 1, end).join("\n")}${footer}`;
 }
 
 function formatSemanticSearchResult(
@@ -309,7 +282,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       const scriptGetterSource = params.scriptGetterSource as string | undefined;
       const startLine = params.startLine as number | undefined;
       const endLine = params.endLine as number | undefined;
-      const maxLines = numberParam(params.maxLines, DEFAULT_SCRIPT_MAX_LINES, 1, HARD_SCRIPT_MAX_LINES);
+      const maxLines = Number(params.maxLines) || DEFAULT_SCRIPT_MAX_LINES;
 
       if (!scriptPath && !scriptGetterSource) return jsonErr(res, "Missing 'scriptPath' or 'scriptGetterSource'.");
 
@@ -339,22 +312,15 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       }
 
       // Fall back to dispatching to Roblox client
-      const data: Record<string, unknown> = scriptProxyMatch
-        ? { debugId: scriptProxyMatch[1], startLine, endLine, maxLines }
-        : {
-            source: scriptGetterSource === undefined ? `return ${scriptPath}` : scriptGetterSource,
-            startLine,
-            endLine,
-            maxLines,
-          };
+      const data = scriptProxyMatch ? { debugId: scriptProxyMatch[1] } : { path: scriptPath, source: scriptGetterSource };
 
       const callId = SendArbitraryDataToClient("get-script-content", data, undefined, target.clientId);
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
       const response = await waitForResponse(callId, 15000);
-      if (response.error) return jsonErr(res, response.error);
+      if (response.output === undefined) return jsonErr(res, response.error ?? "No output returned.");
       return jsonOk(res, {
         result: resultText(
-          response.output ?? "No output returned.",
+          formatSourceRange(response.output, startLine, endLine, maxLines),
           params,
           "Rerun get-script-content with startLine/endLine or a smaller maxLines value."
         ),
@@ -386,7 +352,8 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       const code = params.code as string;
       if (!code) return jsonErr(res, "Missing 'code' parameter.");
       const timeout = Math.min(Math.max(Number(params.timeout) || 15000, 1000), 120000);
-      data.source = sourceWithThreadContext(code, 8);
+      data.source = code;
+      data.threadContext = 8;
       const callId = SendArbitraryDataToClient(robloxType, data, undefined, target.clientId, "dashboard");
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
       const response = await waitForResponse(callId, timeout);
@@ -403,7 +370,8 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
     if (type === "execute") {
       const code = params.code as string;
       if (!code) return jsonErr(res, "Missing 'code' parameter.");
-      data.source = sourceWithThreadContext(code, 8);
+      data.source = code;
+      data.threadContext = 8;
       const callId = SendArbitraryDataToClient(robloxType, data, undefined, target.clientId, "dashboard");
       if (!callId) return jsonErr(res, "Failed to dispatch to client.");
       return jsonOk(res, { result: "Code dispatched to client." });

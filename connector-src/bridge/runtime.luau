@@ -1,6 +1,5 @@
 return function(context)
 local CreateBridge = context.CreateBridge
-local WaitForBridgeClientId = context.WaitForBridgeClientId
 local ScriptMappingPipeline = context.ScriptMappingPipeline
 local StartUploadQueue = context.StartUploadQueue
 local PublishScriptMappingStatus = context.PublishScriptMappingStatus
@@ -13,8 +12,7 @@ local registrars = {
     require("./handlers/core"),
     require("./handlers/scripts"),
     require("./handlers/instances"),
-    require("./handlers/remote-spy/logs"),
-    require("./handlers/remote-spy/control"),
+    require("./handlers/remote-spy"),
     require("./handlers/input"),
 }
 local reconnectDelay = 1
@@ -37,46 +35,56 @@ context.RequestScriptMapping = function()
     return "started"
 end
 
+--// A connector that is loaded later takes over, and this one ends \\--
+local Token = {}
+getgenv().MCP_Connector = Token
+local function IsCurrent()
+    return getgenv().MCP_Connector == Token
+end
+
+local function BindHandlers(Bridge)
+    for _, registerHandlers in registrars do
+        registerHandlers(context, Bridge)
+    end
+end
+
 --// Main Loop \\--
-while true do
-    local success, Bridge = pcall(CreateBridge)
+while IsCurrent() do
+    local success, Bridge = pcall(CreateBridge, BindHandlers)
 
     if not success then
         task.wait(reconnectDelay)
-        reconnectDelay = math.min(reconnectDelay * 2, 10)
+        reconnectDelay = math.min(reconnectDelay * 2, 4)
         continue
     end
     reconnectDelay = 1
 
-    for _, registerHandlers in registrars do
-        registerHandlers(context, Bridge)
+    local clientId = Bridge.ClientId
+    ScriptMappingPipeline.bridge = Bridge
+    StartUploadQueue()
+
+    if ScriptMappingPipeline.clientId ~= clientId then
+        ResetScriptMappingState(clientId)
     end
 
-    local clientId = WaitForBridgeClientId(Bridge)
-    if clientId then
-        ScriptMappingPipeline.bridge = Bridge
-        StartUploadQueue()
-
-        if ScriptMappingPipeline.clientId ~= clientId then
-            ResetScriptMappingState(clientId)
-        end
-
-        if mappingRequested then
-            StartMapping(clientId)
-        else
-            ScriptMappingPipeline.clientId = clientId
-            ScriptMappingPipeline.disabled = true
-            ScriptMappingPipeline.stateVersion += 1
-            PublishScriptMappingStatus()
-        end
+    if mappingRequested then
+        StartMapping(clientId)
+    else
+        ScriptMappingPipeline.clientId = clientId
+        ScriptMappingPipeline.disabled = true
+        ScriptMappingPipeline.stateVersion += 1
+        PublishScriptMappingStatus()
     end
 
-    Bridge:WaitForDisconnect()
+    while Bridge.Connected and IsCurrent() do
+        task.wait(0.1)
+    end
     RecordBridgeEnded(Bridge)
-
-    if ScriptMappingPipeline.bridge == Bridge then
-        ScriptMappingPipeline.bridge = nil
-    end
+    Bridge:Close()
+    ScriptMappingPipeline.bridge = nil
     task.wait(1)
 end
+
+ScriptMappingPipeline.stopped = true
+ResetScriptMappingState(nil)
 end

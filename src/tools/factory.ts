@@ -19,11 +19,6 @@ const TOOL_OUTPUT_ARTIFACT_DIR = path.join(
   `roblox-mcp-output-${process.getuid?.() ?? "user"}`
 );
 
-/** Stays on the first line, so line numbers in errors match the code that was passed. */
-export function sourceWithThreadContext(code: string, threadContext: number): string {
-  return `local __setidentity = setthreadidentity or setidentity if type(__setidentity) == "function" then __setidentity(${threadContext}) end ${code}`;
-}
-
 export interface ToolTextResponse {
   [x: string]: unknown;
   content: { type: "text"; text: string }[];
@@ -150,8 +145,7 @@ export function clientStampPrefix(): string {
  * Summarize a Roblox response for an error message without dumping the entire
  * (potentially large) object into the model context.
  */
-export function describeResponse(response: RobloxResponse | undefined): string {
-  if (response === undefined) return "no response (timed out).";
+export function describeResponse(response: RobloxResponse): string {
   if (response.error !== undefined) {
     return String(response.error).slice(0, MAX_ERROR_RESPONSE_CHARS);
   }
@@ -161,15 +155,24 @@ export function describeResponse(response: RobloxResponse | undefined): string {
     : serialized;
 }
 
+/** Adds what the game reported besides the result itself. */
+function withGameNotes(response: RobloxResponse, text: string): string {
+  return (
+    (response.gameError ? `[Roblox shows: ${response.gameError}]\n` : "") +
+    text +
+    (response.printed ? `\nPrinted:\n${response.printed}` : "")
+  );
+}
+
 export interface SendAndWaitOptions {
   type: string;
   data: Record<string, unknown>;
   timeoutMs?: number;
   maxOutputChars?: number;
   truncationHint?: string;
-  failureField?: "output" | "error";
-  failureMessage?: (response: RobloxResponse | undefined) => string;
-  successMessage?: (response: RobloxResponse) => string;
+  failureMessage: (response: RobloxResponse) => string;
+  /** Turns the output of the connector into the text of the tool. */
+  format?: (output: string) => string;
   /** When true, prepend a one-line client identity stamp to successful output. */
   stampClient?: boolean;
 }
@@ -190,36 +193,13 @@ export async function sendAndWait(options: SendAndWaitOptions): Promise<ToolText
   if (callId === null) return noClientError();
 
   const response = await waitForResponse(callId, options.timeoutMs);
-
-  const failureField = options.failureField ?? "output";
-
-  const isFailure =
-    response === undefined ||
-    (failureField === "error"
-      ? response.error !== undefined
-      : response.output === undefined);
-
-  if (isFailure) {
-    const text =
-      options.failureMessage?.(response) ??
-      `Failed to ${options.type}. Response: ${JSON.stringify(response)}`;
-    return toolTextResponse(
-      text,
-      {
-        maxOutputChars: options.maxOutputChars,
-        truncationHint: options.truncationHint,
-      },
-      true
-    );
+  const limits = { maxOutputChars: options.maxOutputChars, truncationHint: options.truncationHint };
+  if (response.output === undefined) {
+    return toolTextResponse(withGameNotes(response, options.failureMessage(response)), limits, true);
   }
 
-  const text =
-    options.successMessage?.(response) ?? (response.output as string);
-  const stamped = options.stampClient ? clientStampPrefix() + text : text;
-  return toolTextResponse(stamped, {
-    maxOutputChars: options.maxOutputChars,
-    truncationHint: options.truncationHint,
-  });
+  const text = withGameNotes(response, options.format?.(response.output) ?? response.output);
+  return toolTextResponse(options.stampClient ? clientStampPrefix() + text : text, limits);
 }
 
 export const DEFAULT_EXECUTE_WAIT_SECONDS = 2;
@@ -227,13 +207,14 @@ export const DEFAULT_EXECUTE_WAIT_SECONDS = 2;
 /** Runs code and reports a compile error, or a runtime error raised within waitSeconds. */
 export async function executeAndReport(options: {
   source: string;
+  threadContext: number;
   label?: string;
   waitSeconds: number;
   name: string;
 }): Promise<ToolTextResponse> {
   const callId = SendArbitraryDataToClient(
     "execute",
-    { source: options.source, label: options.label, waitSeconds: options.waitSeconds },
+    { source: options.source, threadContext: options.threadContext, label: options.label, waitSeconds: options.waitSeconds },
     undefined,
     getActiveClientId()
   );
@@ -246,10 +227,11 @@ export async function executeAndReport(options: {
   if (response.timedOut) {
     return toolTextResponse(`${options.name} was sent, but the client did not report a result.`);
   }
-  if (response.error !== undefined) return toolTextResponse(`${options.name} failed: ${response.error}`, {}, true);
-  return toolTextResponse(
-    response.output === "finished"
+  const failed = response.error !== undefined;
+  const text = failed
+    ? `${options.name} failed: ${response.error}`
+    : response.output === "finished"
       ? `${options.name} finished without an error in its main thread.`
-      : `${options.name} is still running after ${options.waitSeconds} s without an error. Later errors appear only in get-console-output.`
-  );
+      : `${options.name} is still running after ${options.waitSeconds} s without an error. What it prints and later errors are in get-console-output.`;
+  return toolTextResponse(withGameNotes(response, text), {}, failed);
 }

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { registerClientTool } from "../../client-routing.js";
-import { describeResponse, normalizeMaxOutputChars, sendAndWait, sourceWithThreadContext } from "../../factory.js";
+import { describeResponse, normalizeMaxOutputChars, sendAndWait } from "../../factory.js";
 import { maxOutputCharsSchema, threadContextSchema } from "../../schemas.js";
 
 export function conditionSource(code: string, timeoutSeconds: number, intervalSeconds: number): string {
@@ -38,7 +38,8 @@ export default function register(server: McpServer): void {
       sendAndWait({
         type: "get-data-by-code",
         data: {
-          source: sourceWithThreadContext(conditionSource(code, timeoutSeconds, intervalSeconds), threadContext),
+          source: conditionSource(code, timeoutSeconds, intervalSeconds),
+          threadContext,
           maxStringChars: normalizeMaxOutputChars(maxOutputChars),
         },
         timeoutMs: (timeoutSeconds + intervalSeconds + 5) * 1000,

@@ -30,7 +30,7 @@ import {
   DEFAULT_DECOMPILER_RUNTIME_SETTINGS,
   normalizeDecompilerSettingsInput,
 } from "../dist/decompiler/settings.js";
-import { sourceWithThreadContext, toolTextResponse } from "../dist/tools/factory.js";
+import { toolTextResponse } from "../dist/tools/factory.js";
 import {
   semanticIndexReadyMessage,
   semanticPartialIndexWarning,
@@ -39,13 +39,6 @@ import {
 function identity(name) {
   return { clientId: name, placeId: 1, jobId: "job" };
 }
-
-test("thread-context source tolerates executors without identity helpers", () => {
-  assert.equal(
-    sourceWithThreadContext("return game.PlaceId", 8),
-    'local __setidentity = setthreadidentity or setidentity if type(__setidentity) == "function" then __setidentity(8) end return game.PlaceId'
-  );
-});
 
 test("oversized tool output is preserved in a private temporary artifact", async (t) => {
   const fullOutput = `${"probe-value,".repeat(200)}\nfinal-value`;

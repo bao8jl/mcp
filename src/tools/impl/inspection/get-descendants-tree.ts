@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { describeResponse, sendAndWait } from "../../factory.js";
-import { maxOutputCharsSchema } from "../../schemas.js";
+import { instancePathSchema, maxOutputCharsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -13,15 +13,11 @@ export default function register(server: McpServer): void {
       description:
         "Explore the structure under a Roblox instance. Defaults to a compact summary (child/class counts); set summaryOnly=false for the full tree. Use search-instances for selector-based filtering.",
       inputSchema: z.object({
-        root: z
-          .string()
-          .describe(
-            "The instance path to get the tree from (e.g., 'game.Workspace', 'game.Workspace.CurrentRooms')"
-          ),
+        root: instancePathSchema,
         maxDepth: z
           .number()
           .describe(
-            "Maximum depth to traverse (default: 2, max: 5). Higher values return more detail but larger output."
+            "Levels below the root (default: 2, max: 5)."
           )
           .optional()
           .default(2),

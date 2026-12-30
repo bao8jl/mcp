@@ -274,3 +274,49 @@ test("without a client the error says who left and how long ago", async (t) => {
   detachClientSocket(game.id, game.ws);
   assert.match((await call(client, "execute", { code: "x" })).content[0].text, /Alice left "Alice" \d+ s ago/);
 });
+
+test("results show printed lines and the message on the screen of the game", async (t) => {
+  const alice = roblox("Alice"), client = await session(t);
+  const settle = async (name, args, response) => {
+    const pending = call(client, name, args);
+    const command = await nextCommand(alice);
+    settleRequest({ id: command.id, ...response });
+    const result = await pending;
+    return { command, isError: result.isError === true, text: result.content[0].text };
+  };
+  await settle("get-game-info", {}, { output: "stamp" });
+
+  const code = "--!native\nprint(1)";
+  const executed = await settle("execute", { code, threadContext: 2 }, { output: "finished", printed: "1\nround over" });
+  assert.equal(executed.command.source, code, "code is sent as it was written, so directives and line numbers stay right");
+  assert.equal(executed.command.threadContext, 2);
+  assert.match(executed.text, /^Code finished.*\nPrinted:\n1\nround over$/s);
+
+  const failed = await settle("execute", { code }, { output: "failed", error: "mcp:2: broken", printed: "before", gameError: "You were kicked" });
+  assert.ok(failed.isError);
+  assert.equal(failed.text, "[Roblox shows: You were kicked]\nCode failed: mcp:2: broken\nPrinted:\nbefore");
+
+  const probed = await settle("get-data-by-code", { code: "return 5" }, { output: "5", printed: "seen", gameError: "Lost connection" });
+  assert.equal(probed.command.source, "return 5");
+  assert.equal(probed.text, "[Roblox shows: Lost connection]\n5\nPrinted:\nseen");
+  const refused = await settle("get-data-by-code", { code: "return x.y" }, { error: "mcp:1: attempt to index nil", gameError: "Lost connection" });
+  assert.ok(refused.isError);
+  assert.match(refused.text, /^\[Roblox shows: Lost connection\]\nFailed to get data by code: mcp:1/);
+});
+
+test("a script is fetched by its path and cut to lines here", async (t) => {
+  const alice = roblox("Alice"), client = await session(t);
+  const read = async (args, response) => {
+    const pending = call(client, "get-script-content", args);
+    const command = await nextCommand(alice);
+    settleRequest({ id: command.id, ...response });
+    return { command, text: (await pending).content[0].text };
+  };
+  const source = "one\ntwo\nthree\nfour";
+  const byPath = await read({ scriptPath: "Workspace.My Script", startLine: 2, maxLines: 2 }, { output: source });
+  assert.equal(byPath.command.path, "Workspace.My Script");
+  assert.match(byPath.text, /-- Lines 2-3 of 4\ntwo\nthree\n-- Output truncated to 2 lines\. Rerun with startLine=4/);
+  const byCode = await read({ scriptGetterSource: "return script" }, { output: source });
+  assert.equal(byCode.command.source, "return script");
+  assert.match(byCode.text, /-- Lines 1-4 of 4\none\ntwo\nthree\nfour$/);
+});

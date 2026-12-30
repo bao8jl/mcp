@@ -39,7 +39,7 @@ const operationSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("status") }),
   z.object({
     operation: z.enum(["block", "unblock", "ignore", "unignore"]),
-    remoteName: z.string().describe("Exact remote name; use operation=list to discover candidates first"),
+    remoteName: z.string(),
     direction: directionSchema.describe("Direction of the captured remote"),
   }),
 ]);
@@ -49,7 +49,7 @@ const inputSchema = z.object({
   ...operationSchema.options[0].shape,
   operation: z.enum(["list", "clear", "status", "block", "unblock", "ignore", "unignore"]),
   direction: z.enum(["Incoming", "Outgoing", "Both"]).optional(),
-  remoteName: z.string().describe("Required for block/unblock/ignore/unignore; exact remote name.").optional(),
+  remoteName: z.string().describe("Required for block/unblock/ignore/unignore: the path that list shows, or the exact name, which matches every remote of that name.").optional(),
 });
 
 export default function register(server: McpServer): void {
@@ -59,7 +59,7 @@ export default function register(server: McpServer): void {
     {
       title: "Inspect and control Cobalt remote spy",
       description:
-        "Inspect and control Cobalt remote-spy state. Cobalt loads automatically. Use operation=list before changing a remote. block/unblock prevents or permits matching calls; ignore/unignore only changes whether matching calls are logged. Remote names are exact for state changes; list.nameFilter is a case-insensitive substring filter. Start with summaryOnly=true and small limits, then request arguments only for a narrowed remote.",
+        "Inspect and control Cobalt remote-spy state. Cobalt loads automatically. Use operation=list before changing a remote. block/unblock prevents or permits matching calls; ignore/unignore only changes whether matching calls are logged. Start with summaryOnly=true and small limits, then request arguments only for a narrowed remote.",
       inputSchema,
     },
     async (args) => {

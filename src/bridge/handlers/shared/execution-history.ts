@@ -21,7 +21,6 @@ const MAX_ENTRIES_PER_CLIENT = 200;
 const MAX_SOURCE_CHARS = 64 * 1024;
 const MAX_RESULT_CHARS = 16 * 1024;
 const PENDING_TIMEOUT_MS = 130_000;
-const THREAD_PREFIX = /^local __setidentity = setthreadidentity or setidentity if type\(__setidentity\) == "function" then __setidentity\((\d+)\) end /;
 
 const historyByClient = new Map<string, ExecutionEntry[]>();
 const entriesById = new Map<string, ExecutionEntry>();
@@ -44,15 +43,14 @@ export function recordExecution(
 ): void {
   if (type !== "execute" && type !== "get-data-by-code") return;
   if (typeof data.source !== "string") return;
-  const match = data.source.match(THREAD_PREFIX);
-  const source = match ? data.source.slice(match[0].length) : data.source;
+  const source = data.source;
   const entry: ExecutionEntry = {
     id,
     clientId,
     type,
     origin,
     label: typeof data.label === "string" && data.label ? data.label : null,
-    threadContext: match ? Number(match[1]) : null,
+    threadContext: typeof data.threadContext === "number" ? data.threadContext : null,
     source: source.slice(0, MAX_SOURCE_CHARS),
     sourceTruncated: source.length > MAX_SOURCE_CHARS,
     startedAt: new Date().toISOString(),

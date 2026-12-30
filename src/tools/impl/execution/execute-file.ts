@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import fs from "fs";
 import { z } from "zod";
-import { executeAndReport, sourceWithThreadContext, toolTextResponse } from "../../factory.js";
+import { executeAndReport, toolTextResponse } from "../../factory.js";
 import { threadContextSchema, waitSecondsSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
@@ -12,7 +12,7 @@ export default function register(server: McpServer): void {
     {
       title: "Execute a Luau file in the Roblox Game Client",
       description:
-        "Execute a local .luau or .lua file in the active Roblox client without returning values. Reports compile errors with their line, and runtime errors raised while waiting; later errors appear only in get-console-output.",
+        "Execute a local .luau or .lua file in the active Roblox client. Reports compile errors with their line, and the printed lines and runtime errors until the code ends or waitSeconds is over; later ones are in get-console-output.",
       inputSchema: z.object({
         filePath: z
           .string()
@@ -30,7 +30,8 @@ export default function register(server: McpServer): void {
       console.error(`Executing file ${filePath} in thread ${threadContext}...`);
 
       return executeAndReport({
-        source: sourceWithThreadContext(code, threadContext),
+        source: code,
+        threadContext,
         label: filePath,
         waitSeconds,
         name: filePath,

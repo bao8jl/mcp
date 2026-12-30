@@ -116,7 +116,7 @@ local function StartUploadQueue()
     if ScriptMappingPipeline.upload.thread then return end
 
     ScriptMappingPipeline.upload.thread = task.spawn(function()
-        while true do
+        while not ScriptMappingPipeline.stopped do
             if not IsScriptMappingTransportReady(ScriptMappingPipeline.clientId) then
                 task.wait(UploadFlushInterval)
                 continue

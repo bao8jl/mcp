@@ -73,7 +73,7 @@ end
 function FailedResync:Start(onTick)
     if self.thread then return end
     self.thread = self.taskLibrary.spawn(function()
-        while true do
+        while not self.pipeline.stopped do
             self.taskLibrary.wait(self.intervalSeconds)
             pcall(onTick)
         end

@@ -3,8 +3,8 @@ local HttpService = context.HttpService
 local BridgeURL = context.BridgeURL
 local WebSocketAvailable = context.WebSocketAvailable
 local GetRegistrationInfo = context.GetRegistrationInfo
-local SanitizeForOutput = context.SanitizeForOutput
-local LuaEncode = context.LuaEncode
+local GuiService = context.GuiService
+local Encode = context.Encode
 local WebSocketConnectTimeout = 5
 local WebSocketRegisterTimeout = 5
 local WebSocketPingInterval = 5
@@ -23,122 +23,41 @@ local BaseBridge = {}; do
         self.Callbacks[type] = callback
     end
 
-    function BaseBridge:BindToTypeRaw(type, callback)
-        self.Callbacks[type] = callback
-        self.RawCallbacks = self.RawCallbacks or {}
-        self.RawCallbacks[type] = true
-    end
-
-    function BaseBridge:CreateAlias(type, aliases)
-        for _, alias in aliases do
-            self.Callbacks[alias] = self.Callbacks[type]
-            if self.RawCallbacks and self.RawCallbacks[type] then
-                self.RawCallbacks[alias] = true
-            end
-        end
-    end
-
+    --// Every command gets an answer, or the tool that sent it waits for its timeout.
+    --// A callback returns text, or a value to write as text, and optional extra fields \\--
     function BaseBridge:HandleMessage(data)
-        if self.Callbacks[data.type] then
-            local success, result = pcall(function()
-                return self.Callbacks[data.type](data)
-            end)
-
-            if success and result == nil then
-                return nil
-            end
-
+        local callback = self.Callbacks[data.type]
+        local response = {}
+        if callback then
+            local success, result, fields = pcall(callback, data)
             if not success then
-                return self:FormatResponse(result, data.id, true)
+                response.error = tostring(result)
+            else
+                response.output = if type(result) == "string" then result else Encode.values({ result, n = 1 })
+                for name, value in fields or {} do response[name] = value end
             end
+        else
+            response.error = "This connector does not know '" .. tostring(data.type) .. "'. Load the current connector.luau."
+        end
 
-            if self.RawCallbacks and self.RawCallbacks[data.type] then
-                return {
-                    output = tostring(result),
-                    success = true,
-                    id = data.id
-                }
-            end
+        --// A kick or a lost connection leaves the client running with only a message on the screen \\--
+        local shown, message = pcall(GuiService.GetErrorMessage, GuiService)
+        if shown and message ~= "" then response.gameError = message end
+        for name, value in response do response[name] = Encode.clean(tostring(value)) end
+        response.id = data.id
+        return response
+    end
 
-            return self:FormatResponse(result, data.id, false, tonumber(data.maxStringChars))
-        end
-        return nil
-    end
-    
-    function BaseBridge:FormatResponse(message, id, isError, maxString)
-        if isError then
-            return {
-                error = tostring(message),
-                success = false,
-                id = id
-            }
-        end
-        
-        local output = SanitizeForOutput(message, nil, nil, maxString)
-        if typeof(output) ~= "table" then
-            output = { output }
-        end
-    
-        return {
-            output = LuaEncode(output, {
-                Prettify = false
-            }),
-            success = true,
-            id = id
-        }
-    end
-    
     function BaseBridge:IsAlive()
-        local success, result = pcall(function()
-            local response
-            local thread = task.spawn(function()
-                local success, data = pcall(request, {
-                    Url = "http://" .. BridgeURL,
-                    Method = "GET"
-                })
-
-                if success then
-                    response = data
-                end
-            end)
-
-            local start = os.clock()
-            repeat task.wait(0.05) until response ~= nil or os.clock() - start > 5
-
-            if response == nil then
-                task.cancel(thread)
-                return false
-            end
-    
-            -- 426 = Upgrade Required (WebSocket), 200 = HTTP mode
-            if response.StatusCode == 426 or response.StatusCode == 200 then
-                return true
-            end
-    
-            return false
+        local alive
+        task.spawn(function()
+            local ok, response = pcall(request, { Url = "http://" .. BridgeURL .. "/api/server-info", Method = "GET" })
+            alive = ok and response.StatusCode == 200
         end)
-    
-        if not success then
-            return false
-        end
-    
-        return result
-    end
-end
 
-local function WaitForServer(bridge)
-    local retryDelay = 0.5
-    local maxRetryDelay = 5
-    local maxAttempts = 10
-    local attempts = 0
-
-    while not bridge:IsAlive() do
-        attempts += 1
-        if attempts >= maxAttempts then
-            error("Failed to connect to bridge server after " .. maxAttempts .. " attempts")
-        end
-        task.wait(retryDelay)
-        retryDelay = math.min(retryDelay * 1.5, maxRetryDelay)
+        local deadline = os.clock() + 5
+        while alive == nil and os.clock() < deadline do task.wait(0.05) end
+        return alive == true
     end
 end
 
@@ -146,9 +65,8 @@ end
 local WebSocketBridge = setmetatable({}, {__index = BaseBridge}); do
     WebSocketBridge.__index = WebSocketBridge
 
-    function WebSocketBridge.new()
+    function WebSocketBridge.new(bindHandlers)
         local self = setmetatable({}, WebSocketBridge)
-        WaitForServer(self)
 
         --// Connect to the server with timeout \\--
         local wsConnection = nil
@@ -179,6 +97,7 @@ local WebSocketBridge = setmetatable({}, {__index = BaseBridge}); do
         self.ConnectedAt = os.clock()
         self.LastReceivedAt = os.clock()
         self.HeartbeatSupported = false
+        bindHandlers(self)
 
         --// On Message \\--
         self.MessageConnection = self.WebSocket.OnMessage:Connect(function(message)
@@ -200,10 +119,7 @@ local WebSocketBridge = setmetatable({}, {__index = BaseBridge}); do
             end
 
             task.spawn(function()
-                local response = self:HandleMessage(data)
-                if response then
-                    self:Send(response)
-                end
+                self:Send(self:HandleMessage(data))
             end)
         end)
 
@@ -312,27 +228,21 @@ local WebSocketBridge = setmetatable({}, {__index = BaseBridge}); do
         end)
     end
 
-    function WebSocketBridge:WaitForDisconnect()
-        while self.Connected do
-            task.wait(0.1)
-        end
-        self:Close()
-    end
 end
 
 --// HTTP Polling Bridge \\--
 local HTTPBridge = setmetatable({}, {__index = BaseBridge}); do
     HTTPBridge.__index = HTTPBridge
     
-    function HTTPBridge.new()
+    function HTTPBridge.new(bindHandlers)
         local self = setmetatable({}, HTTPBridge)
-        WaitForServer(self)
 
         self.Connected = true
         self.Callbacks = {}
         self.PollInterval = 0.1
         self.ClientId = nil
         self.Transport = "http"
+        bindHandlers(self)
 
         if not self:Register() then
             self.Connected = false
@@ -367,12 +277,7 @@ local HTTPBridge = setmetatable({}, {__index = BaseBridge}); do
                         for _, command in ipairs(commands) do
                             gotCommands = true
                             task.spawn(function()
-                                local result = self:HandleMessage(command)
-                                if result == nil then
-                                    return
-                                end
-
-                                self:Respond(result)
+                                self:Respond(self:HandleMessage(command))
                             end)
                         end
                     end
@@ -457,10 +362,8 @@ local HTTPBridge = setmetatable({}, {__index = BaseBridge}); do
         return false
     end
 
-    function HTTPBridge:WaitForDisconnect()
-        while self.Connected do
-            task.wait(0.1)
-        end
+    function HTTPBridge:Close()
+        self.Connected = false
     end
 end
 
@@ -490,9 +393,13 @@ local function RecordBridgeEnded(bridge)
     end
 end
 
-local function CreateBridge()
+--// The handlers are bound before the client registers, because commands may follow at once \\--
+local function CreateBridge(bindHandlers)
+    -- A server that is off says nothing about the WebSocket, so it is not counted as a failure of it.
+    assert(BaseBridge:IsAlive(), "The server is off.")
+
     if CanUseWebSocket() then
-        local success, bridge = pcall(WebSocketBridge.new)
+        local success, bridge = pcall(WebSocketBridge.new, bindHandlers)
         if success then
             return bridge
         end
@@ -500,7 +407,7 @@ local function CreateBridge()
         RecordWebSocketFailure()
     end
 
-    local bridge = HTTPBridge.new()
+    local bridge = HTTPBridge.new(bindHandlers)
     if WebSocketAvailable then
         bridge.RetryWebSocketAt = math.max(TransportState.httpOnlyUntil, os.clock() + 60)
     end
