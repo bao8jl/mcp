@@ -9,6 +9,7 @@ import registerExecuteFile from "./impl/execution/execute-file.js";
 import registerGetScriptContent from "./impl/inspection/get-script-content.js";
 import registerGetDataByCode from "./impl/inspection/get-data-by-code.js";
 import registerWaitForCondition from "./impl/inspection/wait-for-condition.js";
+import registerRecord from "./impl/inspection/record.js";
 import registerGetConsoleOutput from "./impl/inspection/get-console-output.js";
 import registerSearchInstances from "./impl/inspection/search-instances.js";
 import registerScriptGrep from "./impl/inspection/script-grep.js";
@@ -35,6 +36,7 @@ export function registerAllTools(server: McpServer): void {
   registerGetScriptContent(server);
   registerGetDataByCode(server);
   registerWaitForCondition(server);
+  registerRecord(server);
   registerGetConsoleOutput(server);
   registerSearchInstances(server);
   registerScriptGrep(server);

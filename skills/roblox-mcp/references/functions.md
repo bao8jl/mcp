@@ -14,7 +14,7 @@ Choose the first tool that can answer the question:
 
 - `list-clients`: List connected Roblox clients and their IDs.
 - `set-active-client`: Route later calls to one client.
-- `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`, which also starts Potassium when it is not running.
+- `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`, which also starts Potassium when it is not running. With `rejoin=true` it joins the place again from a Roblox that is open but disconnected.
 
 ## Inspection and search
 
@@ -24,6 +24,7 @@ Choose the first tool that can answer the question:
 - `script-grep`: Search decompiled scripts by exact text or regex.
 - `get-script-content`: Read one script or a focused source range.
 - `get-console-output`: Read the console of the game and what executed code printed; narrow it with `level`, `sinceSeconds` and `filter`.
+- `record`: Record in the background and read one timeline of changed values, remote calls, errors, prints and texts on the screen. `start`, then `read` at any time, then `stop`.
 - `get-data-by-code`: Run a small Luau probe and return serialized raw values. The code must `return` its result.
 
 ## Execution and interaction
@@ -48,6 +49,7 @@ Choose the first tool that can answer the question:
 - Known name, string, remote, or API: use `script-grep`.
 - Known instance criteria: use `search-instances`.
 - Unknown hierarchy: start with `get-descendants-tree` summary mode.
+- Need to know when and in which order things happened, or a test runs longer than a call: use `record`, not a loop that collects values.
 - Need a custom read or returned values: use `get-data-by-code`, not `execute`.
 - Need an intentional side effect with no returned data: use `execute` or `execute-file`, then verify.
 - Need to find GC functions or tables: use `get-data-by-code` with `filtergc`.

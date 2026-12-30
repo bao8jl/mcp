@@ -2,6 +2,9 @@ return function(context, Bridge)
 local Console = context.Console
 local Encode = context.Encode
 local LogService = context.LogService
+-- Codes of Enum.ConnectionError for a lost connection, 20 idle minutes and a server that closed.
+-- Everything else, above all a kick or a ban, is for the user to decide.
+local Rejoinable = { 260, 261, 262, 266, 274, 277, 278, 279, 288, 289, 290, 296, 297, 298, 302, 1024, 1025, 1026, 1027, 1028, 1029, 1030 }
 
     local function Compile(source, name)
         local chunk, message = loadstring(source, "=" .. name)
@@ -33,6 +36,17 @@ local LogService = context.LogService
             task.wait()
         end
         return status, { error = failure, printed = Console:Since(printedBefore) }
+    end)
+
+    Bridge:BindToType("rejoin", function()
+        local code = context.GuiService:GetErrorCode()
+        if code.Value == 0 then error("The game is still connected.", 0) end
+        local shown = '"' .. context.GuiService:GetErrorMessage() .. '" (' .. code.Name .. ")"
+        if not table.find(Rejoinable, code.Value) then
+            error("Roblox shows " .. shown .. ". That is no lost connection, so tell the user instead of joining again.", 0)
+        end
+        context.TeleportService:Teleport(game.PlaceId, context.Players.LocalPlayer)
+        return shown
     end)
 
     Bridge:BindToType("start-script-mapping", function()

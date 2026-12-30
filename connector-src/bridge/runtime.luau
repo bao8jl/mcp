@@ -14,6 +14,7 @@ local registrars = {
     require("./handlers/instances"),
     require("./handlers/remote-spy"),
     require("./handlers/input"),
+    require("./handlers/record"),
 }
 local reconnectDelay = 1
 -- Mapping decompiles every script of the game, so it waits for the first search unless it is asked for at once.

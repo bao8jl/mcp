@@ -2598,60 +2598,74 @@ local d=b.Console
 local e=b.Encode
 local f=b.LogService
 
-local function Compile(g,h)
-local i,j=loadstring(g,"="..h)
-if not i then error(j,0)end
-return i
+
+local g={260,261,262,266,274,277,278,279,288,289,290,296,297,298,302,1024,1025,1026,1027,1028,1029,1030}
+
+local function Compile(h,i)
+local j,k=loadstring(h,"="..i)
+if not j then error(k,0)end
+return j
 end
 
-c:BindToType("execute",function(g)
-local h=string.match(tostring(g.label or"mcp"),"([^/\\]+)$")or"mcp"
-local i=Compile(g.source,h)
-local j=d.count
-local k,l="running"
+c:BindToType("execute",function(h)
+local i=string.match(tostring(h.label or"mcp"),"([^/\\]+)$")or"mcp"
+local j=Compile(h.source,i)
+local k=d.count
+local l,m="running"
 task.defer(function()
-setthreadidentity(g.threadContext or 8)
-local m,n=xpcall(i,function(m)
+setthreadidentity(h.threadContext or 8)
+local n,o=xpcall(j,function(n)
 
-return(string.gsub(debug.traceback(tostring(m),2),"\n[^\n]*\n*$",""))
+return(string.gsub(debug.traceback(tostring(n),2),"\n[^\n]*\n*$",""))
 end)
-k=if m then"finished"else"failed"
-if not m then
-l=n
+l=if n then"finished"else"failed"
+if not n then
+m=o
 
-task.spawn(error,n,0)
+task.spawn(error,o,0)
 end
 end)
 
-local m=os.clock()+math.clamp(tonumber(g.waitSeconds)or 2,0,60)
-while k=="running"and os.clock()<m do
+local n=os.clock()+math.clamp(tonumber(h.waitSeconds)or 2,0,60)
+while l=="running"and os.clock()<n do
 task.wait()
 end
-return k,{error=l,printed=d:Since(j)}
+return l,{error=m,printed=d:Since(k)}
+end)
+
+c:BindToType("rejoin",function()
+local h=b.GuiService:GetErrorCode()
+if h.Value==0 then error("The game is still connected.",0)end
+local i='"'..b.GuiService:GetErrorMessage()..'" ('..h.Name..")"
+if not table.find(g,h.Value)then
+error("Roblox shows "..i..". That is no lost connection, so tell the user instead of joining again.",0)
+end
+b.TeleportService:Teleport(game.PlaceId,b.Players.LocalPlayer)
+return i
 end)
 
 c:BindToType("start-script-mapping",function()
 return b.RequestScriptMapping()
 end)
 
-c:BindToType("get-console-output",function(g)
+c:BindToType("get-console-output",function(h)
 return d:Report(f:GetLogHistory(),{
-limit=math.clamp(tonumber(g.limit)or 20,1,200),
-level=g.level,
-filter=g.filter,
-sinceSeconds=g.sinceSeconds,
-oldestFirst=g.logsOrder=="OldestFirst",
-summaryOnly=g.summaryOnly==true,
+limit=math.clamp(tonumber(h.limit)or 20,1,200),
+level=h.level,
+filter=h.filter,
+sinceSeconds=h.sinceSeconds,
+oldestFirst=h.logsOrder=="OldestFirst",
+summaryOnly=h.summaryOnly==true,
 })
 end)
 
-c:BindToType("get-data-by-code",function(g)
-local h=Compile(g.source,"mcp")
-local i=d.count
-setthreadidentity(g.threadContext or 8)
-local j=table.pack(h())
+c:BindToType("get-data-by-code",function(h)
+local i=Compile(h.source,"mcp")
+local j=d.count
+setthreadidentity(h.threadContext or 8)
+local k=table.pack(i())
 setthreadidentity(8)
-return e.values(j,g.maxStringChars),{printed=d:Since(i)}
+return e.values(k,h.maxStringChars),{printed=d:Since(j)}
 end)
 end end function a.p():typeof(__modImpl())local b=a.cache.p if not b then b={c=__modImpl()}a.cache.p=b end return b.c end end do local function __modImpl()
 
@@ -2825,21 +2839,24 @@ return table.concat(n,"\n")
 end)
 end end function a.s():typeof(__modImpl())local b=a.cache.s if not b then b={c=__modImpl()}a.cache.s=b end return b.c end end do local function __modImpl()
 
+local b=a.q()
+local c="https://gitlab.com/upio/cobalt/-/releases/permalink/latest/downloads/Cobalt.luau"
+
+
+return function()
+if getgenv().Cobalt then return getgenv().Cobalt end
+
+local d,e=pcall(function()loadstring(game:HttpGet(c))()end)
+b(d,"Failed to load Cobalt: "..tostring(e))
+local f=os.clock()+10
+while not getgenv().Cobalt and os.clock()<f do task.wait(0.1)end
+return b(getgenv().Cobalt,"Cobalt loaded but failed to initialize within 10 seconds.")
+end end function a.t():typeof(__modImpl())local b=a.cache.t if not b then b={c=__modImpl()}a.cache.t=b end return b.c end end do local function __modImpl()
+
 return function(b,c)
 local d=a.q()
 local e=b.Encode
-local f="https://gitlab.com/upio/cobalt/-/releases/permalink/latest/downloads/Cobalt.luau"
-
-
-local function LoadCobalt()
-if getgenv().Cobalt then return getgenv().Cobalt end
-
-local g,h=pcall(function()loadstring(game:HttpGet(f))()end)
-d(g,"Failed to load Cobalt: "..tostring(h))
-local i=os.clock()+10
-while not getgenv().Cobalt and os.clock()<i do task.wait(0.1)end
-return d(getgenv().Cobalt,"Cobalt loaded but failed to initialize within 10 seconds.")
-end
+local f=a.t()
 
 
 local function DescribeCall(g,h)
@@ -2899,7 +2916,7 @@ return i.." = "..tostring(k).." for "..table.concat(l,", ")
 end
 
 c:BindToType("remote-spy",function(g)
-local h=LoadCobalt().shared
+local h=f().shared
 local i=g.operation
 if i=="list"then return List(h,g)end
 if i=="block"or i=="unblock"then return Switch(h,g,"Blocked","Block",i=="block")end
@@ -2915,7 +2932,7 @@ for l in h.Logs[k]do j[k]+=1 end
 end
 return"Cobalt is loaded. Outgoing remotes: "..j.Outgoing..", incoming remotes: "..j.Incoming.."."
 end)
-end end function a.t():typeof(__modImpl())local b=a.cache.t if not b then b={c=__modImpl()}a.cache.t=b end return b.c end end do local function __modImpl()
+end end function a.u():typeof(__modImpl())local b=a.cache.u if not b then b={c=__modImpl()}a.cache.u=b end return b.c end end do local function __modImpl()
 
 return function(b,c)
 local d=a.q()
@@ -2965,7 +2982,289 @@ for o,p in l do firesignal(k[p])end
 return"Clicked "..k:GetFullName()..". Listeners: "..table.concat(m,", ").."."
 ..(if n==0 then" No script listens, so nothing happened."else"")
 end)
-end end function a.u():typeof(__modImpl())local b=a.cache.u if not b then b={c=__modImpl()}a.cache.u=b end return b.c end end do local function __modImpl()
+end end function a.v():typeof(__modImpl())local b=a.cache.v if not b then b={c=__modImpl()}a.cache.v=b end return b.c end end do local function __modImpl()
+
+
+local b=a.a()
+
+local c=2000
+local d=5
+local e=5
+local f=300
+
+local function shorten(g)
+local h,i=b.cut((string.gsub(g,"%s*\n%s*"," ")),f)
+return h..i
+end
+
+local function sign(g)return if g>0 then 1 elseif g<0 then-1 else 0 end
+
+
+return function(g)
+local h={started=g(),entries={},count=0,events=0,recent={},values={},changes={}}
+
+local function push(i,j)
+local k=g()-h.started
+local l={subject=i,text=j,first=k,last=k,count=1}
+h.count+=1
+h.entries[h.count]=l
+h.entries[h.count-c]=nil
+return l
+end
+
+
+function h.Add(i,j,k)
+k=shorten(k)
+local l=g()-i.started
+local m={}
+for n,o in i.recent[j]or{}do
+if l-o.last<=d then table.insert(m,o)end
+end
+i.recent[j]=m
+
+local n
+for o,p in m do
+if p.text==k then n=p end
+end
+if not n and#m>=e then
+n=m[#m]
+n.varied=true
+end
+if n then
+n.count+=1
+n.last=l
+return
+end
+i.events+=1
+table.insert(m,push(j,k))
+end
+
+local function change(i,j,k,l)
+local m=typeof(j)
+local n=if m=="number"and k and typeof(k.value)=="number"then sign(j-k.value)
+elseif m=="Vector3"then"moves"
+else nil
+local o=h.changes[i]
+local p=g()-h.started
+
+if n and o and o.direction==n and o.events==h.events and p-o.last<=d then
+o.to=l
+o.count+=1
+o.last=p
+return
+end
+o=push(i,nil)
+o.from,o.to=if k then k.text else"nil",l
+o.direction,o.events=n,h.events
+h.changes[i]=o
+end
+
+
+function h.Sample(i,j)
+local k={}
+for l in j do table.insert(k,l)end
+for l in i.values do
+if j[l]==nil then table.insert(k,l)end
+end
+table.sort(k,function(l,m)return tostring(l)<tostring(m)end)
+for l,m in k do
+local n,o=j[m],i.values[m]
+if typeof(n)=="Vector3"then n=Vector3.new(math.round(n.X),math.round(n.Y),math.round(n.Z))end
+local p=b.value(n)
+if i.sampled and p~=(if o then o.text else"nil")then change(tostring(m),n,o,p)end
+i.values[m]=if n~=nil then{value=n,text=p}else nil
+end
+i.sampled=true
+end
+
+local function describe(i)
+local j=string.format("%.1f",i.first)
+local k=string.format("%.1f",i.last)
+if k~=j then j..="-"..k end
+local l=j.."s "..i.subject..": "
+if i.to then
+return l..shorten(i.from).." -> "..shorten(i.to)..(if i.count>1 then" ("..i.count.." changes)"else"")
+end
+if i.count==1 then return l..i.text end
+return l..i.text.." (x"..i.count..(if i.varied then", with other values)"else")")
+end
+
+
+function h.Read(i,j)
+local k=string.lower(j.filter or"")
+local l={}
+for m=math.max(0,i.count-c)+1,i.count do
+local n=i.entries[m]
+if n.last<(j.fromSeconds or 0)or n.first>(j.toSeconds or math.huge)then continue end
+local o=describe(n)
+if string.find(string.lower(o),k,1,true)then
+table.insert(l,{index=m,last=n.last,line=o})
+end
+end
+
+local m=j.limit or 100
+local n=#l
+if n>m then
+table.sort(l,function(o,p)
+if o.last~=p.last then return o.last>p.last end
+return o.index>p.index
+end)
+for o=n,m+1,-1 do l[o]=nil end
+table.sort(l,function(o,p)return o.index<p.index end)
+end
+
+local o={}
+for p,q in i.values do table.insert(o,tostring(p).." = "..shorten(q.text))end
+table.sort(o)
+local p=math.floor((i.stopped or g())-i.started)
+local q=i.count.." events"
+if i.count>c then q..=", "..i.count-c.." oldest dropped"end
+if n<math.min(i.count,c)then q..=", "..n.." match"end
+if n>m then q..=", the newest "..m.." of them"end
+local r={
+(if i.stopped then"Stopped after "else"Recording for ")..p.." s: "..q..".",
+"Now: "..(if#o>0 then table.concat(o,", ")else"nothing is sampled"),
+}
+for s,t in l do table.insert(r,t.line)end
+return table.concat(r,"\n")
+end
+
+return h
+end end function a.w():typeof(__modImpl())local b=a.cache.w if not b then b={c=__modImpl()}a.cache.w=b end return b.c end end do local function __modImpl()
+
+local b=a.a()
+local c=a.t()
+local d=a.w()
+local e=a.q()
+local f=3600
+local g=5
+
+return function(h,i)
+
+local function Sampler(j,k)
+local l,m=loadstring(j,"=mcp")
+if not l then error(m,0)end
+local function Run()
+setthreadidentity(k)
+local n=table.pack(pcall(l))
+setthreadidentity(8)
+if not n[1]then error(n[2],0)end
+return n[2]
+end
+local n=Run()
+if type(n)=="function"then
+l=n
+n=Run()
+end
+e(type(n)=="table","The code has to return a table of named values, or a function that returns one.")
+return Run,n
+end
+
+
+local function RemoteReader(j)
+local k=c().shared.Logs
+local l={}
+local function Each(m)
+for n,o in{Outgoing="-> ",Incoming="<- "}do
+for p,q in k[n]do
+local r,s=l[q]or 0,#q.Calls
+l[q]=s
+if not m or r==s or typeof(q.Instance)~="Instance"then continue end
+local t=q.Instance:GetFullName()
+if not string.find(string.lower(t),string.lower(j),1,true)then continue end
+for u=if r>s then 1 else r+1,s do
+local v=q.Calls[u]
+m(o..t,(if v.Arguments.n==0 then"no arguments"else b.values(v.Arguments))
+..(if v.IsExecutor then" (by the executor)"else""))
+end
+end
+end
+end
+Each()
+return Each
+end
+
+local function Start(j)
+local k,l
+if j.source then k,l=Sampler(j.source,j.threadContext or 8)end
+local m=if j.remotes then RemoteReader(j.remotes)else nil
+if getgenv().MCP_Recording then getgenv().MCP_Recording.Stop()end
+
+local n=d(os.clock)
+local o,p={},{}
+local q,r,s=h.Console.count,"",true
+if l then n:Sample(l)end
+
+table.insert(o,h.LogService.MessageOut:Connect(function(t,u)
+if u.Name=="MessageError"then n:Add("error",(string.gsub(t,"%s*Stack Begin%s*Stack End%s*$","")))end
+end))
+local t=h.Players.LocalPlayer:FindFirstChildOfClass"PlayerGui"
+for u,v in{t,if gethui then gethui()else nil}do
+table.insert(o,v.DescendantAdded:Connect(function(w)
+if w:IsA"TextLabel"then p[w]=0 end
+end))
+end
+
+local function Tick()
+local u=h.Console.lines
+for v=q+1,h.Console.count do
+local w=u[v]
+if w then n:Add(if w.level=="Warning"then"warn"else"print",w.text)end
+end
+q=h.Console.count
+if m then m(function(v,w)n:Add(v,w)end)end
+
+for v,w in p do
+p[v]=nil
+if v.Text~=""then
+local x=v:FindFirstAncestorWhichIsA"LayerCollector"
+local y=if x then x.Name else""
+
+if y~="Cobalt"then n:Add(if x then"text "..y else"text",v.Text)end
+end
+if v.Text==""and w<g then p[v]=w+1 end
+end
+local v,w=pcall(h.GuiService.GetErrorMessage,h.GuiService)
+if v and w~=r then
+r=w
+if w~=""then n:Add("Roblox shows",w)end
+end
+if k then
+local x,y=pcall(k)
+if not x then
+n:Add("code",tostring(y))
+elseif type(y)=="table"then
+n:Sample(y)
+end
+end
+end
+
+local function Stop()
+if not s then return end
+s=false
+n.stopped=os.clock()
+for u,v in o do v:Disconnect()end
+end
+
+getgenv().MCP_Recording={Stop=Stop,Read=function(u)return n:Read(u)end}
+task.spawn(function()
+while true do
+task.wait(j.intervalSeconds or 0.2)
+if not s then return end
+if os.clock()-n.started>f then return Stop()end
+local u,v=pcall(Tick)
+if not u then n:Add("recorder",tostring(v))end
+end
+end)
+end
+
+i:BindToType("record",function(j)
+if j.operation=="start"then Start(j)end
+local k=e(getgenv().MCP_Recording,"Nothing is recorded in this place. A place change ends a recording, so start it again.")
+if j.operation=="stop"then k.Stop()end
+return k.Read(j)
+end)
+end end function a.x():typeof(__modImpl())local b=a.cache.x if not b then b={c=__modImpl()}a.cache.x=b end return b.c end end do local function __modImpl()
 
 return function(b)
 local c=b.CreateBridge
@@ -2980,8 +3279,9 @@ local k=b.RecordBridgeEnded
 local l={a.p()
 ,a.r()
 ,a.s()
-,a.t()
 ,a.u()
+,a.v()
+,a.x()
 ,
 }
 local m=1
@@ -3056,7 +3356,7 @@ end
 
 d.stopped=true
 g(nil)
-end end function a.v():typeof(__modImpl())local b=a.cache.v if not b then b={c=__modImpl()}a.cache.v=b end return b.c end end end
+end end function a.y():typeof(__modImpl())local b=a.cache.y if not b then b={c=__modImpl()}a.cache.y=b end return b.c end end end
 
 
 
@@ -3072,9 +3372,7 @@ getgenv().BridgeURL=b
 getgenv().bridgeurl=b
 
 
-if not game:IsLoaded()then
-game.Loaded:Wait()
-end
+while not game:IsLoaded()and game:GetService"GuiService":GetErrorCode().Value==0 do task.wait(0.1)end
 
 
 local c=cloneref or function(c)return c end
@@ -3089,220 +3387,224 @@ local j:HttpService=c(game:GetService"HttpService")
 local k:LogService=c(game:GetService"LogService")
 local l:GuiService=c(game:GetService"GuiService")
 local m:Players=c(game:GetService"Players")
+local n:TeleportService=c(game:GetService"TeleportService")
 
 
 
-local n
+local o
 do
 
 
 
 
-local o='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+local p='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 
-n=base64encode or function(p)
-return((p:gsub('.',function(q)
-local r,s='',q:byte()
-for t=8,1,-1 do r=r..(s%2^t-s%2^(t-1)>0 and'1'or'0')end
-return r
-end)..'0000'):gsub('%d%d%d?%d?%d?%d?',function(q)
-if(#q<6)then return''end
-local r=0
-for s=1,6 do r=r+(q:sub(s,s)=='1'and 2^(6-s)or 0)end
-return o:sub(r+1,r+1)
-end)..({'','==','='})[#p%3+1])
+o=base64encode or function(q)
+return((q:gsub('.',function(r)
+local s,t='',r:byte()
+for u=8,1,-1 do s=s..(t%2^u-t%2^(u-1)>0 and'1'or'0')end
+return s
+end)..'0000'):gsub('%d%d%d?%d?%d?%d?',function(r)
+if(#r<6)then return''end
+local s=0
+for t=1,6 do s=s+(r:sub(t,t)=='1'and 2^(6-t)or 0)end
+return p:sub(s+1,s+1)
+end)..({'','==','='})[#q%3+1])
 end
 end
 
 
-local o=a.a()
-local p=a.b()
+local p=a.a()
+local q=a.b()
 
-local q=type(getscripthash)=="function"and getscripthash or nil
-local r=type(decompile)=="function"and decompile or nil
-
-
-local s=a.c()(function()return DateTime.now().UnixTimestampMillis/1000 end)
-print=s:Recorder("Output",getgenv().print or print)
-warn=s:Recorder("Warning",getgenv().warn or warn)
+local r=type(getscripthash)=="function"and getscripthash or nil
+local s=type(decompile)=="function"and decompile or nil
 
 
+local t=a.c()(function()return DateTime.now().UnixTimestampMillis/1000 end)
+print=t:Recorder("Output",getgenv().print or print)
+warn=t:Recorder("Warning",getgenv().warn or warn)
 
-local function StripDecompilerBanner(t)
-if typeof(t)~="string"then return t end
-return(string.gsub(t,"^%s*%-%-[^\n]*[Dd]ecompiled[^\n]*\n","",1))
+
+
+local function StripDecompilerBanner(u)
+if typeof(u)~="string"then return u end
+return(string.gsub(u,"^%s*%-%-[^\n]*[Dd]ecompiled[^\n]*\n","",1))
 end
 
-local t=getnilinstances or function()return{}end
+local u=getnilinstances or function()return{}end
 
 
-local u=(
+local v=(
 typeof(WebSocket)~="nil"and
 typeof(WebSocket.connect)=="function"
 )and(getgenv().DisableWebSocket~=true)
 
 
 local function GenerateSessionGuid()
-local v,w=pcall(function()
+local w,x=pcall(function()
 return j:GenerateGUID(false)
 end)
-if v and type(w)=="string"and w~=""then
-return w
+if w and type(x)=="string"and x~=""then
+return x
 end
 return tostring(os.clock()).."-"..tostring(math.random(1,1000000000))
 end
 
 local function GetClientIdentityKey()
-local v=m.LocalPlayer
+local w=m.LocalPlayer
 return table.concat({
 tostring(game.PlaceId or 0),
 tostring(game.JobId or""),
-tostring(v and v.UserId or 0),
+tostring(w and w.UserId or 0),
 },":")
 end
 
 local function GetStableClientSessionId()
-local v=GetClientIdentityKey()
-if type(getgenv().MCP_ClientSessionId)~="string"or getgenv().MCP_ClientIdentityKey~=v then
+local w=GetClientIdentityKey()
+if type(getgenv().MCP_ClientSessionId)~="string"or getgenv().MCP_ClientIdentityKey~=w then
 getgenv().MCP_ClientSessionId=GenerateSessionGuid()
-getgenv().MCP_ClientIdentityKey=v
+getgenv().MCP_ClientIdentityKey=w
 end
 return getgenv().MCP_ClientSessionId
 end
 
 
-local v
+local w
 local function WaitForPlaceName()
-if v then return end
-local w=task.spawn(function()
-local w,x=pcall(f.GetProductInfo,f,game.PlaceId)
-if w then v=x.Name end
+if w then return end
+local x=task.spawn(function()
+local x,y=pcall(f.GetProductInfo,f,game.PlaceId)
+if x then w=y.Name end
 end)
-local x=os.clock()+2
-while coroutine.status(w)~="dead"and os.clock()<x do task.wait(0.05)end
+local y=os.clock()+2
+while coroutine.status(x)~="dead"and os.clock()<y do task.wait(0.05)end
 end
 
 local function GetRegistrationInfo()
-local w=m.LocalPlayer
+local x=m.LocalPlayer
 WaitForPlaceName()
 return{
 type="register",
-username=w and w.Name or"Unknown",
-userId=w and w.UserId or 0,
+username=x and x.Name or"Unknown",
+userId=x and x.UserId or 0,
 placeId=game.PlaceId,
 jobId=game.JobId,
-placeName=v or"Unknown",
+placeName=w or"Unknown",
 sessionId=GetStableClientSessionId(),
 }
 end
 
 
-local w=a.d(){
+local x=a.d(){
 HttpService=j,
 BridgeURL=b,
-WebSocketAvailable=u,
+WebSocketAvailable=v,
 GetRegistrationInfo=GetRegistrationInfo,
 GuiService=l,
-Encode=o,
+Encode=p,
 }
-local x=w.CreateBridge
+local y=x.CreateBridge
 
 
-local y=a.e()
-local z=a.f()
-local A=a.g()
-local B=a.h()
-local C=a.i()
-local D=z.new()
-local E=math.max(
+local z=a.e()
+local A=a.f()
+local B=a.g()
+local C=a.h()
+local D=a.i()
+local E=A.new()
+local F=math.max(
 1,
 math.min(math.floor(tonumber(getgenv().MCP_ScriptMappingWorkers)or 24),64)
 )
-local F=a.j().new(
-D,
-E
+local G=a.j().new(
+E,
+F
 )
-local G=math.max(
+local H=math.max(
 5,
 math.min(tonumber(getgenv().MCP_FailedScriptResyncInterval)or 30,600)
 )
-local H=a.k().new(D,{
-IntervalSeconds=G,
-MaxDelaySeconds=math.max(G,300),
+local I=a.k().new(E,{
+IntervalSeconds=H,
+MaxDelaySeconds=math.max(H,300),
 BatchSize=math.max(
 1,
 math.min(math.floor(tonumber(getgenv().MCP_FailedScriptResyncBatchSize)or 8),32)
 ),
 })
-local I=a.l().new(
-D,
-H
+local J=a.l().new(
+E,
+I
 )
-local J=a.m(){
-ScriptMappingPipeline=D,
+local K=a.m(){
+ScriptMappingPipeline=E,
 HttpService=j,
 BridgeURL=b,
-JobStatus=I,
+JobStatus=J,
 }
-local K=a.n(){
-ScriptMappingPipeline=D,
+local L=a.n(){
+ScriptMappingPipeline=E,
 HttpService=j,
 BridgeURL=b,
 StripDecompilerBanner=StripDecompilerBanner,
-base64_encode=n,
-BuiltInDecompile=r,
-GetScriptHash=q,
-DecompilerAttemptState=B,
-PreparedScript=C,
-Concurrency=F,
+base64_encode=o,
+BuiltInDecompile=s,
+GetScriptHash=r,
+DecompilerAttemptState=C,
+PreparedScript=D,
+Concurrency=G,
 }
-local L=a.o(){
-ScriptMappingPipeline=D,
-WorkerPool=y,
-UploadSession=A,
+local M=a.o(){
+ScriptMappingPipeline=E,
+WorkerPool=z,
+UploadSession=B,
 GenerateSessionGuid=GenerateSessionGuid,
 CoreGui=g,
 CorePackages=h,
 ScriptContext=i,
-getnilinstances=t,
-WorkerCount=E,
-Concurrency=F,
-JobStatus=I,
-FailedResync=H,
-UploadClient=J,
-DecompilerClient=K,
+getnilinstances=u,
+WorkerCount=F,
+Concurrency=G,
+JobStatus=J,
+FailedResync=I,
+UploadClient=K,
+DecompilerClient=L,
 }
-local M=J.StartUploadQueue
+local N=K.StartUploadQueue
 local function PublishScriptMappingStatus()
-I:Publish()
+J:Publish()
 end
-local N=L.StartScriptMapping
-local O=L.StartFailedScriptResync
-local P=L.ResetScriptMappingState
-local Q=L.ResumeDeferredScriptMappings
-local R=L.GetScriptByDebugId
-local S=L.QueueMappedScriptSource
-local T=L.DecompileScriptSource a.v()
+local O=M.StartScriptMapping
+local P=M.StartFailedScriptResync
+local Q=M.ResetScriptMappingState
+local R=M.ResumeDeferredScriptMappings
+local S=M.GetScriptByDebugId
+local T=M.QueueMappedScriptSource
+local U=M.DecompileScriptSource a.y()
 
 {
-CreateBridge=x,
-RecordBridgeEnded=w.RecordBridgeEnded,
-ScriptMappingPipeline=D,
-StartUploadQueue=M,
+CreateBridge=y,
+RecordBridgeEnded=x.RecordBridgeEnded,
+ScriptMappingPipeline=E,
+StartUploadQueue=N,
 PublishScriptMappingStatus=PublishScriptMappingStatus,
-ResetScriptMappingState=P,
-StartScriptMapping=N,
-StartFailedScriptResync=O,
-ResumeDeferredScriptMappings=Q,
-GetScriptByDebugId=R,
-DecompileScriptSource=T,
-QueueMappedScriptSource=S,
+ResetScriptMappingState=Q,
+StartScriptMapping=O,
+StartFailedScriptResync=P,
+ResumeDeferredScriptMappings=R,
+GetScriptByDebugId=S,
+DecompileScriptSource=U,
+QueueMappedScriptSource=T,
 LogService=k,
+GuiService=l,
+Players=m,
+TeleportService=n,
 MarketplaceService=f,
 RobloxReplicatedStorage=d,
 VirtualInputManager=e,
-Console=s,
-Encode=o,
-Resolve=p,
+Console=t,
+Encode=p,
+Resolve=q,
 }

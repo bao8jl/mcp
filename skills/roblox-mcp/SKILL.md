@@ -17,11 +17,12 @@ Apply these defaults unless the task meets an exception in [references/runtime-p
 4. Use `filtergc` for garbage-collector searches instead of iterating `getgc`.
 5. Use `get-data-by-code` when the task needs values returned from Luau. Return compact raw Lua values, instances included; do not JSON-encode them.
 6. Use `execute` or `execute-file` only for intentional side effects or code that does not need to return data. Errors and printed lines of the first `waitSeconds` come back with the result. Verify the effect with a focused read.
-7. Pass paths to the tools as they were shown, for example `Players.Name.PlayerGui.Main.Buy Now`. A wrong path is answered with the children that exist.
+7. Use `record` to follow something over time: `start` it before the action, do the action, then `read`. Give it only the values that matter, and `remotes` only when the calls matter, because that hooks the game.
+8. Pass paths to the tools as they were shown, for example `Players.Name.PlayerGui.Main.Buy Now`. A wrong path is answered with the children that exist.
 
 ## Operating workflow
 
-1. Select the client. Call `list-clients` when the target is unclear or multiple clients may exist, then call `set-active-client` if needed. After a teleport, rejoin or crash call `wait-for-client`; with `open=true` it also starts Roblox. Never do that after a kick or ban: `[Roblox shows: ...]` in front of a result is the message on the screen.
+1. Select the client. Call `list-clients` when the target is unclear or multiple clients may exist, then call `set-active-client` if needed. After a teleport, rejoin or crash call `wait-for-client`; `[Roblox shows: ...]` in front of a result is the message on the screen. When it is a lost connection, call `wait-for-client` with `rejoin=true`; when Roblox is closed, with `open=true`. Never do either after a kick or ban.
 2. Narrow with the cheapest specialized tool:
    - Structure or instances: `search-instances`, or `get-descendants-tree` with `summaryOnly=true`.
    - Known text or identifier: `script-grep`.

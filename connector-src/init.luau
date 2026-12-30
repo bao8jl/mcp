@@ -11,10 +11,8 @@ local BridgeURL = getgenv().BridgeURL or getgenv().bridgeurl or ... or "localhos
 getgenv().BridgeURL = BridgeURL
 getgenv().bridgeurl = BridgeURL
 
---// Wait for game to load \\--
-if not game:IsLoaded() then
-    game.Loaded:Wait()
-end
+--// Wait for game to load. A connection lost before that leaves only a message on the screen, and wait-for-client rejoins from it \\--
+while not game:IsLoaded() and game:GetService("GuiService"):GetErrorCode().Value == 0 do task.wait(0.1) end
 
 --// Services \\--
 local cloneref = cloneref or function(x) return x end
@@ -29,6 +27,7 @@ local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 local LogService: LogService = cloneref(game:GetService("LogService"))
 local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 local Players: Players = cloneref(game:GetService("Players"))
+local TeleportService: TeleportService = cloneref(game:GetService("TeleportService"))
 
 --// Libraries \\--
 
@@ -239,6 +238,9 @@ require("./bridge/runtime")({
     DecompileScriptSource = DecompileScriptSource,
     QueueMappedScriptSource = QueueMappedScriptSource,
     LogService = LogService,
+    GuiService = GuiService,
+    Players = Players,
+    TeleportService = TeleportService,
     MarketplaceService = MarketplaceService,
     RobloxReplicatedStorage = RobloxReplicatedStorage,
     VirtualInputManager = VirtualInputManager,

@@ -149,4 +149,26 @@ end
 same(call("remote-spy", { operation = "status" }), "Cobalt is loaded. Outgoing remotes: 30, incoming remotes: 0.")
 ok, message = pcall(call, "remote-spy", { operation = "ignore", remoteName = "Nope", direction = "Incoming" })
 same(message, "No remote 'Nope' in the Incoming logs. It has to be logged at least once.")
+
+-- Only a lost connection or a closed server is rejoined, never a kick.
+local teleported
+context.TeleportService = { Teleport = function(_, place) teleported = place end }
+context.Players = { LocalPlayer = {} }
+context.GuiService = { GetErrorMessage = function() return "The message" end }
+local function shows(name, value) context.GuiService.GetErrorCode = function() return { Name = name, Value = value } end end
+for _, case in {
+    { "OK", 0, "still connected" }, { "DisconnectLuaKick", 267, '"The message" (DisconnectLuaKick)' },
+    { "DisconnectOnRemoteSysStats", 268, "tell the user" }, { "DisconnectDuplicatePlayer", 264, "tell the user" },
+    { "DisconnectModeratedGame", 287, "tell the user" }, { "SomethingNew", 999, "tell the user" }, { "PlacelaunchCreatorBan", 600, "tell the user" },
+} do
+    shows(case[1], case[2])
+    ok, message = pcall(call, "rejoin", {})
+    assert(not ok and string.find(message, case[3], 1, true) and teleported == nil, tostring(message))
+end
+for value, name in { [277] = "DisconnectConnectionLost", [278] = "DisconnectIdle", [288] = "ServerShutdown", [1025] = "DisconnectTransportIoError" } do
+    teleported = nil
+    shows(name, value)
+    same(call("rejoin", {}), '"The message" (' .. name .. ")")
+    assert(teleported == game.PlaceId)
+end
 print("connector handler tests passed")

@@ -285,6 +285,34 @@ test("without a client the error says who left and how long ago", async (t) => {
   assert.match((await call(client, "execute", { code: "x" })).content[0].text, /Alice left "Alice" \d+ s ago/);
 });
 
+test("wait-for-client rejoins from the client of the session, unless the game refuses", async (t) => {
+  assert.match((await call(await session(t), "wait-for-client", { rejoin: true })).content[0].text, /open=true/);
+  const alice = roblox("Alice"), client = await session(t);
+  const refused = call(client, "wait-for-client", { rejoin: true });
+  settleRequest({ id: (await nextCommand(alice)).id, error: "Roblox shows a kick" });
+  assert.equal((await refused).isError, true);
+  assert.match((await refused).content[0].text, /^Not rejoined: Roblox shows a kick/);
+
+  const pending = call(client, "wait-for-client", { rejoin: true, timeoutSeconds: 5 });
+  const command = await nextCommand(alice);
+  assert.equal(command.type, "rejoin");
+  settleRequest({ id: command.id, output: '"Lost connection" (DisconnectConnectionLost)' });
+  await delay(400);
+  const back = roblox("Alice", "Server 2");
+  const result = await pending;
+  assert.match(result.content[0].text, /^Rejoining after "Lost connection".*Connected after/s);
+  assert.match(result.content[0].text, new RegExp(`\\* ${back.clientId}`));
+});
+
+test("record sends its options and shows the timeline as it is", async (t) => {
+  const alice = roblox("Alice"), client = await session(t);
+  const pending = call(client, "record", { operation: "start", code: "return {}", remotes: "" });
+  const command = await nextCommand(alice);
+  assert.deepEqual([command.type, command.operation, command.source, command.remotes, command.intervalSeconds], ["record", "start", "return {}", "", 0.2]);
+  settleRequest({ id: command.id, output: "Recording for 0 s: 0 events." });
+  assert.match((await pending).content[0].text, /Recording for 0 s: 0 events\.$/);
+});
+
 test("results show printed lines and the message on the screen of the game", async (t) => {
   const alice = roblox("Alice"), client = await session(t);
   const settle = async (name, args, response) => {
