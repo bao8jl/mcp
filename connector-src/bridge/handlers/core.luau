@@ -6,6 +6,9 @@ local LogService = context.LogService
 -- Everything else, above all a kick or a ban, is for the user to decide.
 local Rejoinable = { 260, 261, 262, 266, 274, 277, 278, 279, 288, 289, 290, 296, 297, 298, 302, 1024, 1025, 1026, 1027, 1028, 1029, 1030 }
 
+    --// What an auto-load script returns when its place has it already \\--
+    local AlreadyLoaded = "already loaded"
+
     local function Compile(source, name)
         local chunk, message = loadstring(source, "=" .. name)
         if not chunk then error(message, 0) end
@@ -15,15 +18,21 @@ local Rejoinable = { 260, 261, 262, 266, 274, 277, 278, 279, 288, 289, 290, 296,
     Bridge:BindToType("execute", function(data)
         local name = string.match(tostring(data.label or "mcp"), "([^/\\]+)$") or "mcp"
         local chunk = Compile(data.source, name)
+        local setup = if data.setup then Compile(data.setup, "setup") else nil
         local printedBefore = Console.count
         local status, failure = "running", nil
         task.defer(function()
             setthreadidentity(data.threadContext or 8)
-            local ok, message = xpcall(chunk, function(message)
-                -- The last line of the trace is this connector.
-                return (string.gsub(debug.traceback(tostring(message), 2), "\n[^\n]*\n*$", ""))
+            local ok, message = xpcall(function()
+                local result = chunk()
+                if result == AlreadyLoaded then return result end
+                if setup then setup() end
+                return nil
+            end, function(message)
+                -- The last two lines of the trace are this connector.
+                return (string.gsub(debug.traceback(tostring(message), 2), "\n[^\n]*\n[^\n]*\n*$", ""))
             end)
-            status = if ok then "finished" else "failed"
+            status = if not ok then "failed" elseif message then message else "finished"
             if not ok then
                 failure = message
                 -- Keep the error in the console, as if the script had not been watched.

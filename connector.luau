@@ -2643,71 +2643,80 @@ local f=b.LogService
 
 local g={260,261,262,266,274,277,278,279,288,289,290,296,297,298,302,1024,1025,1026,1027,1028,1029,1030}
 
-local function Compile(h,i)
-local j,k=loadstring(h,"="..i)
-if not j then error(k,0)end
-return j
+
+local h="already loaded"
+
+local function Compile(i,j)
+local k,l=loadstring(i,"="..j)
+if not k then error(l,0)end
+return k
 end
 
-c:BindToType("execute",function(h)
-local i=string.match(tostring(h.label or"mcp"),"([^/\\]+)$")or"mcp"
-local j=Compile(h.source,i)
-local k=d.count
-local l,m="running"
+c:BindToType("execute",function(i)
+local j=string.match(tostring(i.label or"mcp"),"([^/\\]+)$")or"mcp"
+local k=Compile(i.source,j)
+local l=if i.setup then Compile(i.setup,"setup")else nil
+local m=d.count
+local n,o="running"
 task.defer(function()
-setthreadidentity(h.threadContext or 8)
-local n,o=xpcall(j,function(n)
+setthreadidentity(i.threadContext or 8)
+local p,q=xpcall(function()
+local p=k()
+if p==h then return p end
+if l then l()end
+return nil
+end,function(p)
 
-return(string.gsub(debug.traceback(tostring(n),2),"\n[^\n]*\n*$",""))
+return(string.gsub(debug.traceback(tostring(p),2),"\n[^\n]*\n[^\n]*\n*$",""))
 end)
-l=if n then"finished"else"failed"
-if not n then
-m=o
+n=if not p then"failed"elseif q then q else"finished"
+if not p then
+o=q
 
-task.spawn(error,o,0)
+task.spawn(error,q,0)
 end
 end)
 
-local n=os.clock()+math.clamp(tonumber(h.waitSeconds)or 2,0,60)
-while l=="running"and os.clock()<n do
+local p=os.clock()+math.clamp(tonumber(i.waitSeconds)or 2,0,60)
+while n=="running"and os.clock()<p do
 task.wait()
 end
-return l,{error=m,printed=d:Since(k)}
+return n,{error=o,printed=d:Since(m)}
 end)
 
 c:BindToType("rejoin",function()
-local h=b.GuiService:GetErrorCode()
-if h.Value==0 then error("The game is still connected.",0)end
-local i='"'..b.GuiService:GetErrorMessage()..'" ('..h.Name..")"
-if not table.find(g,h.Value)then
-error("Roblox shows "..i..". That is no lost connection, so tell the user instead of joining again.",0)
+local i=b.GuiService:GetErrorCode()
+if i.Value==0 then error("The game is still connected.",0)end
+local j='"'..b.GuiService:GetErrorMessage()..'" ('..i.Name..")"
+if not table.find(g,i.Value)then
+error("Roblox shows "..j..". That is no lost connection, so tell the user instead of joining again.",0)
 end
 b.TeleportService:Teleport(game.PlaceId,b.Players.LocalPlayer)
-return i
+return j
 end)
 
 c:BindToType("start-script-mapping",function()
 return b.RequestScriptMapping()
 end)
 
-c:BindToType("get-console-output",function(h)
+c:BindToType("get-console-output",function(i)
 return d:Report(f:GetLogHistory(),{
-limit=math.clamp(tonumber(h.limit)or 20,1,200),
-level=h.level,
-filter=h.filter,
-sinceSeconds=h.sinceSeconds,
-oldestFirst=h.logsOrder=="OldestFirst",
-summaryOnly=h.summaryOnly==true,
+limit=math.clamp(tonumber(i.limit)or 20,1,200),
+level=i.level,
+filter=i.filter,
+sinceSeconds=i.sinceSeconds,
+oldestFirst=i.logsOrder=="OldestFirst",
+summaryOnly=i.summaryOnly==true,
 })
 end)
 
-c:BindToType("get-data-by-code",function(h)
-local i=Compile(h.source,"mcp")
-local j=d.count
-setthreadidentity(h.threadContext or 8)
-local k=table.pack(i())
+c:BindToType("get-data-by-code",function(i)
+local j=Compile(i.source,"mcp")
+local k=d.count
+setthreadidentity(i.threadContext or 8)
+local l=table.pack(j())
 setthreadidentity(8)
-return e.values(k,h.maxStringChars),{printed=d:Since(j)}
+return e.values(l,i.maxStringChars),{printed=d:Since(k)}
 end)
 end end function a.q():typeof(__modImpl())local b=a.cache.q if not b then b={c=__modImpl()}a.cache.q=b end return b.c end end do local function __modImpl()
 

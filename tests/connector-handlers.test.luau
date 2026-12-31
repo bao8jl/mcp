@@ -125,6 +125,15 @@ assert(output == "finished" and fields.printed == "one 2\nthree" and fields.erro
 output, fields = call("execute", { source = "print('before') error('broken')", label = "C:\\x\\Shop.lua" })
 assert(output == "failed" and string.find(fields.printed, "^before") and string.find(fields.error, "^Shop%.lua:1: broken"), fields.error)
 assert(not string.find(fields.error, "bundle", 1, true), "the trace ends with the code itself: " .. fields.error)
+-- Setup code follows a script that ended well, unless the script says that it is there already.
+output, fields = call("execute", { source = "print('main')", setup = "print('setup')" })
+same(output .. " " .. fields.printed, "finished main\nsetup")
+output, fields = call("execute", { source = "return 'already loaded'", setup = "print('setup')" })
+same(output .. " " .. fields.printed, "already loaded ")
+output, fields = call("execute", { source = "error('broken')", setup = "print('setup')" })
+assert(output == "failed" and not string.find(fields.printed, "setup", 1, true))
+output, fields = call("execute", { source = "print('main')", setup = "error('no config')" })
+assert(output == "failed" and string.find(fields.error, "setup:1: no config", 1, true), fields.error)
 output, fields = call("get-data-by-code", { source = "print('seen') return 113191753203169, 'x'" })
 assert(output == '113191753203169, "x"' and fields.printed == "seen")
 getfenv().level = function() return identity end

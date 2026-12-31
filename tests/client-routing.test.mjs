@@ -389,10 +389,8 @@ test("a script is loaded by itself in every new place of its game, once", async 
   const first = await nextCommand(match.client);
   assert.equal(first.type, "execute");
   assert.match(first.source, /^if getgenv\(\)\.MCP_AutoLoad then .*print\(3\)\nprint\(4\)$/s, "the newest file, with its line numbers");
+  assert.equal(first.setup, "print('setup')");
   settleRequest({ id: first.id, output: "finished" });
-  const second = await nextCommand(match.client);
-  assert.match(second.source, /print\('setup'\)/);
-  settleRequest({ id: second.id, output: "finished" });
   await match.loaded;
   assert.match((await call(client, "auto-load", { operation: "list" })).content[0].text, /Farm\.lua[\s\S]*finished/);
 
@@ -403,20 +401,6 @@ test("a script is loaded by itself in every new place of its game, once", async 
   const later = join(4, 77);
   await later.loaded;
   assert.equal(later.client.pendingHttpCommands.length, 0);
-});
-
-test("a script that was loaded in the place already gets no second setup", async (t) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "roblox-mcp-auto-"));
-  t.after(() => { fs.rmSync(directory, { recursive: true, force: true }); delete process.env.ROBLOX_MCP_AUTO_LOAD_PATH; });
-  process.env.ROBLOX_MCP_AUTO_LOAD_PATH = path.join(directory, "auto-load.json");
-  const file = path.join(directory, "Farm.lua");
-  fs.writeFileSync(file, "print(1)");
-  fs.writeFileSync(process.env.ROBLOX_MCP_AUTO_LOAD_PATH, JSON.stringify([{ gameId: 77, filePath: file, setupCode: "x()" }]));
-  const id = registerClient({ username: "Alice", userId: 1, placeId: 1, gameId: 77, jobId: "j", placeName: "P", transport: "http" });
-  const loaded = autoLoad(id);
-  settleRequest({ id: (await nextCommand(getClientById(id))).id, output: "finished", printed: "MCP_AutoLoad: already loaded" });
-  await loaded;
-  assert.equal(getClientById(id).pendingHttpCommands.length, 0);
 });
 
 test("list-clients says how long ago the player touched the controls", async (t) => {

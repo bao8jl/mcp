@@ -15,9 +15,10 @@ export interface AutoLoadEntry {
 }
 
 const LOAD_SECONDS = 60;
-const ALREADY_LOADED = "MCP_AutoLoad: already loaded";
+/** The connector knows this result and then leaves the setup out. */
+const ALREADY_LOADED = "already loaded";
 // In front of the first line, so that the line numbers of the script stay right.
-const GUARD = `if getgenv().MCP_AutoLoad then return print("${ALREADY_LOADED}") end getgenv().MCP_AutoLoad = true `;
+const GUARD = `if getgenv().MCP_AutoLoad then return "${ALREADY_LOADED}" end getgenv().MCP_AutoLoad = true `;
 const lastResults = new Map<number, string>();
 
 const settingsPath = (): string =>
@@ -61,15 +62,17 @@ export async function autoLoad(clientId: string): Promise<void> {
   try {
     const entry = readAutoLoad().find((candidate) => candidate.gameId === gameId);
     if (!entry) return;
-    const run = async (source: string, label: string) => {
-      const id = SendArbitraryDataToClient("execute", { source, threadContext: 8, label, waitSeconds: LOAD_SECONDS }, undefined, clientId);
-      return id === null ? { id: "", clientLeft: true } : waitForResponse(id, (LOAD_SECONDS + 5) * 1000);
-    };
-    const loaded: RobloxResponse = await run(GUARD + fs.readFileSync(entry.filePath, "utf8"), entry.filePath);
-    if (loaded.printed?.includes(ALREADY_LOADED)) return;
-    let text = `script ${outcome(loaded)}`;
-    if (entry.setupCode && loaded.error === undefined) text += `, setup ${outcome(await run(entry.setupCode, "auto-load setup"))}`;
-    note(text);
+    // The setup runs in the game right after the script, so it does not depend on this server staying up.
+    const id = SendArbitraryDataToClient("execute", {
+      source: GUARD + fs.readFileSync(entry.filePath, "utf8"),
+      setup: entry.setupCode,
+      threadContext: 8,
+      label: entry.filePath,
+      waitSeconds: LOAD_SECONDS,
+    }, undefined, clientId);
+    if (id === null) return;
+    const response = await waitForResponse(id, (LOAD_SECONDS + 5) * 1000);
+    if (response.output !== ALREADY_LOADED) note(outcome(response));
   } catch (error) {
     note(`failed: ${(error as Error).message}`);
   }
