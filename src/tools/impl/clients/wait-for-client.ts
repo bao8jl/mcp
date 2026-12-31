@@ -4,6 +4,7 @@ import { SendArbitraryDataToClient } from "../../../bridge/handlers/shared/commu
 import { waitForResponse } from "../../../bridge/handlers/shared/pending-requests.js";
 import { adoptNextClient, formatActiveClientListForTool, getActiveClientId, resolveTargetClient } from "../../../bridge/handlers/shared/registry.js";
 import { ensureExecutor, openWithShell } from "../../../platform/executor.js";
+import { describeRobloxEnd } from "../../../platform/roblox-log.js";
 import { registerClientTool } from "../../client-routing.js";
 import { toolTextResponse } from "../../factory.js";
 
@@ -19,7 +20,7 @@ export default function register(server: McpServer): void {
         placeId: z.number().int().positive().describe("Only accept a client in this place. Required with open.").optional(),
         open: z.boolean().describe("Start Roblox in placeId and wait for the client that connects then, in whatever place it ends up.").optional().default(false),
         rejoin: z.boolean().describe("Join the same place again from the disconnected client, for example after [Roblox shows: Lost connection].").optional().default(false),
-        timeoutSeconds: z.number().min(1).max(110).describe("Longest wait (default: 90, max: 110).").optional().default(90),
+        timeoutSeconds: z.number().min(1).max(600).describe("Longest wait (default: 90, max: 600).").optional().default(90),
       }),
     },
     async ({ placeId, open, rejoin, timeoutSeconds }) => {
@@ -28,7 +29,7 @@ export default function register(server: McpServer): void {
       if (rejoin) {
         const target = resolveTargetClient(getActiveClientId());
         const callId = target && SendArbitraryDataToClient("rejoin", {}, undefined, target.clientId);
-        if (!callId) return toolTextResponse("No client is connected to rejoin from; start Roblox with open=true.", {}, true);
+        if (!callId) return toolTextResponse(`No client is connected to rejoin from; start Roblox with open=true. ${await describeRobloxEnd()}`, {}, true);
         const response = await waitForResponse(callId, 15000);
         if (response.error !== undefined && !response.clientLeft) return toolTextResponse(`Not rejoined: ${response.error}`, {}, true);
         done = `Rejoining after ${response.output ?? "a lost connection"}. `;
@@ -44,7 +45,7 @@ export default function register(server: McpServer): void {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
       return toolTextResponse(
-        `${done}No new client within ${timeoutSeconds} s. Connected now:\n${formatActiveClientListForTool()}\nscreenshot-window shows what Roblox displays; Potassium may wait for a login.`,
+        `${done}No new client within ${timeoutSeconds} s. Connected now:\n${formatActiveClientListForTool()}\n${await describeRobloxEnd()} screenshot-window shows what Roblox displays; Potassium may wait for a login.`,
         {},
         true
       );

@@ -1,3 +1,5 @@
+-- A copy, because the original is read-only and tests move the clock.
+local os = table.clone(os)
 local task = {}
 function task.spawn(callback, ...)
     local thread = if type(callback) == "thread" then callback else coroutine.create(callback)

@@ -2,12 +2,15 @@
 return function(context, Bridge)
 local assert = require("../../utils/assert")
 local VirtualInputManager = context.VirtualInputManager
+local Activity = context.Activity
 local Encode = context.Encode
 local Resolve = context.Resolve
 local Player = context.Players.LocalPlayer
 local DragSteps = 10
 -- A character within this distance on the ground has reached a point of its path.
 local ArriveDistance = 4
+-- Below the sine of 22.5 degrees a key would lead away from the nearest of the eight directions.
+local KeyShare = 0.38
 local savedCameraType
 
     local function Numbers(text, count)
@@ -65,8 +68,13 @@ local savedCameraType
         return x, y, object:GetFullName() .. " (" .. math.round(x) .. ", " .. math.round(y) .. ")", warning
     end
 
+    Bridge:BindToType("activity", function()
+        return tostring(Activity:Seconds() or "none")
+    end)
+
     Bridge:BindToType("mouse", function(data)
         local action = data.action
+        Activity:Claim(data.force)
         assert(action ~= "drag" or data.to, "A drag needs to.")
         local x, y, name, warning = Aim(data.at)
         local toX, toY, toName
@@ -75,6 +83,7 @@ local savedCameraType
         local function set(down, atX, atY)
             VirtualInputManager:SendMouseButtonEvent(atX, atY, button, down, nil, 0)
         end
+        Activity:Own(math.max(data.holdSeconds or 0, 0.3) + (if action == "scroll" then math.abs(data.amount) * 0.05 else 0))
 
         VirtualInputManager:SendMouseMoveEvent(x, y, nil)
         -- The game notices what is under the mouse on its next frame.
@@ -108,12 +117,14 @@ local savedCameraType
     end)
 
     Bridge:BindToType("keyboard", function(data)
+        Activity:Claim(data.force)
         local keys = {}
         -- All names are checked before the first key goes down, so none stays held after an error.
         for index, name in data.keys do
             keys[index] = Enum.KeyCode:FromName(name)
             assert(keys[index], "There is no key " .. name .. ". Use names of Enum.KeyCode, such as E, Space or LeftShift.")
         end
+        Activity:Own(if data.action == "press" then data.holdSeconds else 0)
         if data.action ~= "up" then
             for _, key in keys do VirtualInputManager:SendKeyEvent(true, key, false, nil) end
         end
@@ -128,14 +139,33 @@ local savedCameraType
         return math.sqrt((from.X - to.X) ^ 2 + (from.Z - to.Z) ^ 2)
     end
 
-    local function Walk(character, humanoid, target, deadline)
+    --// Holds the movement keys that lead to a point as the camera looks now, and lets go the others \\--
+    local function HoldKeys(held, from, to)
+        local camera = workspace.CurrentCamera.CFrame
+        local distance = if to then FlatDistance(from, to) else 0
+        local function along(axis)
+            local length = math.sqrt(axis.X ^ 2 + axis.Z ^ 2)
+            if distance == 0 or length == 0 then return 0 end
+            return ((to.X - from.X) * axis.X + (to.Z - from.Z) * axis.Z) / (distance * length)
+        end
+        local ahead, side = along(camera.LookVector), along(camera.RightVector)
+        for key, share in { W = ahead, S = -ahead, D = side, A = -side } do
+            local wanted = share > KeyShare
+            if wanted == (held[key] == true) then continue end
+            held[key] = wanted
+            VirtualInputManager:SendKeyEvent(wanted, Enum.KeyCode:FromName(key), false, nil)
+        end
+    end
+
+    --// go(point) is called again and again until the character is there; jump() on the way \\--
+    local function Follow(character, humanoid, target, deadline, go, jump)
         local path = context.PathfindingService:CreatePath()
         pcall(function() path:ComputeAsync(character:GetPivot().Position, target) end)
         local points = { { Position = target } }
         if path.Status == Enum.PathStatus.Success then points = path:GetWaypoints() end
         for _, point in points do
-            if point.Action == Enum.PathWaypointAction.Jump then humanoid.Jump = true end
-            humanoid:MoveTo(point.Position)
+            if point.Action == Enum.PathWaypointAction.Jump then jump() end
+            go(point.Position)
             local last, still = character:GetPivot().Position, os.clock()
             while FlatDistance(character:GetPivot().Position, point.Position) > ArriveDistance do
                 if humanoid.Health <= 0 or Player.Character ~= character then return "The character died or was replaced." end
@@ -144,22 +174,51 @@ local savedCameraType
                 local now = character:GetPivot().Position
                 if (now - last).Magnitude > 1 then last, still = now, os.clock() end
                 if os.clock() - still > 2 then return "Stuck: something is in the way." end
-                -- The engine ends a MoveTo after 8 seconds.
-                humanoid:MoveTo(point.Position)
+                go(point.Position)
             end
         end
         return "Arrived."
     end
 
+    local function Walk(character, humanoid, target, deadline)
+        local result = Follow(character, humanoid, target, deadline, function(point)
+            -- The engine ends a MoveTo after 8 seconds.
+            humanoid:MoveTo(point)
+        end, function() humanoid.Jump = true end)
+        if result ~= "Arrived." then humanoid:MoveTo(character:GetPivot().Position) end
+        return result
+    end
+
+    --// For games that move the character with a script of their own \\--
+    local function WalkWithKeys(character, humanoid, target, deadline)
+        local held = {}
+        Activity:Own(deadline - os.clock())
+        local ok, result = pcall(Follow, character, humanoid, target, deadline, function(point)
+            HoldKeys(held, character:GetPivot().Position, point)
+        end, function()
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode:FromName("Space"), false, nil)
+            task.delay(0.1, function() VirtualInputManager:SendKeyEvent(false, Enum.KeyCode:FromName("Space"), false, nil) end)
+        end)
+        HoldKeys(held)
+        Activity:Own(0)
+        if not ok then error(result, 0) end
+        return if result == "Arrived." then "Arrived with the movement keys." else result
+    end
+
     Bridge:BindToType("move-character", function(data)
+        Activity:Claim(data.force)
         local character = Player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         assert(humanoid, "There is no character now.")
         local target, object = Locate(data.to)
         local result
-        if data.how == "walk" then
-            result = Walk(character, humanoid, target, os.clock() + data.timeoutSeconds)
-            if result ~= "Arrived." then humanoid:MoveTo(character:GetPivot().Position) end
+        if data.how ~= "teleport" then
+            local start, deadline = character:GetPivot().Position, os.clock() + data.timeoutSeconds
+            if data.how == "walk" then result = Walk(character, humanoid, target, deadline) end
+            -- Not one step: the game does not listen to MoveTo.
+            if data.how == "keys" or string.find(result, "^Stuck") and FlatDistance(start, character:GetPivot().Position) < 1 then
+                result = WalkWithKeys(character, humanoid, target, deadline)
+            end
         else
             if object then
                 local size = if object:IsA("BasePart") then object.Size elseif object:IsA("Model") then object:GetExtentsSize() else nil
@@ -209,6 +268,7 @@ local savedCameraType
             camera.CameraType, savedCameraType = savedCameraType or Enum.CameraType.Custom, nil
             return "The camera is back with the game."
         end
+        Activity:Claim(data.force)
         local target = Locate(data.at)
         local from = if data.from then Locate(data.from) else target + Vector3.new(0.6, 0.5, 0.6) * data.distance
         savedCameraType = savedCameraType or camera.CameraType

@@ -12,7 +12,8 @@ const INSTRUCTIONS = [
   "5. execute / execute-file report compile errors, early runtime errors and printed lines. Verify effects with a targeted get-data-by-code probe, and use wait-for-condition instead of polling for something to happen. To see what happens over time, or while other work goes on, use record instead of a loop that collects values.",
   "6. Keep tool outputs lean: prefer summaryOnly, filters, and low limits; only raise maxOutputChars when a single result truly needs it. Large/raw outputs degrade reasoning quality.",
   "7. For remote spying, use remote-spy with operation=list first. Start with summaryOnly=true and a low limit; narrow by name before requesting call arguments or changing block/ignore state.",
-  "8. After a teleport, rejoin or crash, wait-for-client continues with the next client; with rejoin=true it returns from a lost connection while Roblox is still open, with open=true it starts Roblox.",
+  "8. After a teleport, rejoin or crash, wait-for-client continues with the next client; with rejoin=true it returns from a lost connection while Roblox is still open, with open=true it starts Roblox. auto-load keeps a script loaded in every place of a game.",
+  "9. To test a toggle of a script use test-feature. When a control tool refuses because the player is active, only observe; force needs their request.",
 ].join("\n");
 
 export function createMcpServer(serverName = SERVER_NAME): McpServer {

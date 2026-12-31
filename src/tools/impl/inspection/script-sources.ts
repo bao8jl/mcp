@@ -57,7 +57,7 @@ export async function fetchScriptSearchIndex(
   options: { allowIncomplete?: boolean; startMapping?: boolean } = {}
 ): Promise<ScriptSearchIndexResult> {
   const target = resolveTargetClient(getActiveClientId());
-  if (!target) return { ok: false, response: noClientError() };
+  if (!target) return { ok: false, response: await noClientError() };
 
   if (options.startMapping !== false) await ensureScriptMapping(target);
 

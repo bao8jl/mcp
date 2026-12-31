@@ -6,6 +6,8 @@ export interface RobloxClient {
   username: string;
   userId: number;
   placeId: number;
+  /** Missing with an older connector. */
+  gameId?: number;
   jobId: string;
   placeName: string;
   transport: "ws" | "http";

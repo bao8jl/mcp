@@ -8,6 +8,12 @@ export const threadContextSchema = z
   .optional()
   .default(8);
 
+export const forceSchema = z
+  .boolean()
+  .describe("Also act when the player used the mouse or keyboard in the last 10 s. Only when they asked for it.")
+  .optional()
+  .default(false);
+
 export const maxOutputCharsSchema = z
   .number()
   .describe(

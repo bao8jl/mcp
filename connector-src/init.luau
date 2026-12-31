@@ -30,6 +30,7 @@ local Players: Players = cloneref(game:GetService("Players"))
 local TeleportService: TeleportService = cloneref(game:GetService("TeleportService"))
 local PathfindingService: PathfindingService = cloneref(game:GetService("PathfindingService"))
 local ReflectionService = cloneref(game:GetService("ReflectionService"))
+local UserInputService: UserInputService = cloneref(game:GetService("UserInputService"))
 
 --// Libraries \\--
 
@@ -132,11 +133,17 @@ local function GetRegistrationInfo()
         username = player and player.Name or "Unknown",
         userId = player and player.UserId or 0,
         placeId = game.PlaceId,
+        gameId = game.GameId,
         jobId = game.JobId,
         placeName = PlaceName or "Unknown",
         sessionId = GetStableClientSessionId(),
     }
 end
+
+--// An earlier connector stops watching the input \\--
+if getgenv().MCP_Activity then getgenv().MCP_Activity:Stop() end
+local Activity = require("./utils/activity")(UserInputService, os.clock)
+getgenv().MCP_Activity = Activity
 
 --// Bridge client \\--
 local BridgeClient = require("./bridge/client")({
@@ -249,6 +256,7 @@ require("./bridge/runtime")({
     RobloxReplicatedStorage = RobloxReplicatedStorage,
     VirtualInputManager = VirtualInputManager,
     Console = Console,
+    Activity = Activity,
     Encode = Encode,
     Resolve = Resolve,
 })

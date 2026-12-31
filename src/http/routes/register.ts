@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { registerClient } from "../../bridge/handlers/shared/registry.js";
+import { autoLoad } from "../../bridge/auto-load.js";
 import { readJsonBody } from "../body.js";
 
 interface RegisterBody {
   username?: string;
   userId?: number;
   placeId?: number;
+  gameId?: number;
   jobId?: string;
   placeName?: string;
   sessionId?: string;
@@ -18,6 +20,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
       username: info.username || "Unknown",
       userId: info.userId || 0,
       placeId: info.placeId || 0,
+      gameId: info.gameId,
       jobId: info.jobId || "",
       placeName: info.placeName || "Unknown",
       sessionId: info.sessionId,
@@ -25,6 +28,7 @@ export async function POST(req: IncomingMessage, res: ServerResponse): Promise<v
     });
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ clientId }));
+    void autoLoad(clientId);
   } catch {
     res.writeHead(400);
     res.end("Invalid JSON");

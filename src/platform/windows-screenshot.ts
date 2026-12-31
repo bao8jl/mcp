@@ -124,9 +124,12 @@ public class WinCapture {
 
 $hwnd = [IntPtr]::new([long]${hwnd})
 
+$minimised = $false
 if ([WinCapture]::IsIconic($hwnd)) {
-    [WinCapture]::ShowWindow($hwnd, 9) | Out-Null
-    Start-Sleep -Milliseconds 200
+    # Shown without the focus, and minimised again below, so that the user can go on.
+    $minimised = $true
+    [WinCapture]::ShowWindow($hwnd, 4) | Out-Null
+    Start-Sleep -Milliseconds 1000
 }
 
 $rect = New-Object WinCapture+RECT
@@ -134,8 +137,9 @@ $rect = New-Object WinCapture+RECT
 $w = $rect.Right - $rect.Left
 $h = $rect.Bottom - $rect.Top
 if ($w -le 0 -or $h -le 0) {
-    Write-Error "Window has zero size"
-    exit 1
+    if ($minimised) { [WinCapture]::ShowWindow($hwnd, 7) | Out-Null }
+    Write-Output 'EMPTY'
+    exit
 }
 
 $bmp = New-Object System.Drawing.Bitmap($w, $h)
@@ -144,6 +148,7 @@ $hdc = $gfx.GetHdc()
 [WinCapture]::PrintWindow($hwnd, $hdc, 2) | Out-Null
 $gfx.ReleaseHdc($hdc)
 $gfx.Dispose()
+if ($minimised) { [WinCapture]::ShowWindow($hwnd, 7) | Out-Null }
 
 # Downscale to keep vision-token cost low.
 $maxWidth = ${safeMaxWidth}
@@ -179,7 +184,9 @@ Write-Output 'OK'
   const tmpFile = path.join(os.tmpdir(), `roblox_capture_${process.pid}_${crypto.randomUUID()}.ps1`);
   try {
     fs.writeFileSync(tmpFile, ps, "utf-8");
-    await runPowerShell(tmpFile);
+    if ((await runPowerShell(tmpFile)) === "EMPTY") {
+      throw new Error("the Roblox window is minimised and has no picture. Ask the user to open it, or read the game with the other tools.");
+    }
 
     if (!fs.existsSync(outFile)) throw new Error("PrintWindow did not produce output file");
     const result = fs.readFileSync(outFile, "utf-8").trim();

@@ -176,6 +176,7 @@ export function registerClient(info: {
   username: string;
   userId: number;
   placeId: number;
+  gameId?: number;
   jobId: string;
   placeName: string;
   sessionId?: string;
@@ -198,6 +199,7 @@ export function registerClient(info: {
     existing.username = info.username;
     existing.userId = info.userId;
     existing.placeId = info.placeId;
+    existing.gameId = info.gameId;
     existing.jobId = info.jobId;
     existing.placeName = info.placeName;
     existing.sessionId = info.sessionId;
@@ -224,6 +226,7 @@ export function registerClient(info: {
     username: info.username,
     userId: info.userId,
     placeId: info.placeId,
+    gameId: info.gameId,
     jobId: info.jobId,
     placeName: info.placeName,
     transport: info.transport,
@@ -265,7 +268,7 @@ export function getActiveClients(): RobloxClient[] {
   return active;
 }
 
-export function formatActiveClientListForTool(selectedClientId = getActiveClientId()): string {
+export function formatActiveClientListForTool(selectedClientId = getActiveClientId(), notes?: Map<string, string>): string {
   const active = getActiveClients();
   if (active.length === 0) {
     return "No Roblox clients are currently connected.";
@@ -277,7 +280,7 @@ export function formatActiveClientListForTool(selectedClientId = getActiveClient
       const marker = c.clientId === selectedClientId ? "* " : "  ";
       return (
         `${marker}${c.clientId} | ${c.username ?? "?"} @ ${c.placeName ?? c.placeId} ` +
-        `(place=${c.placeId} job=${c.jobId} ${c.transport})`
+        `(place=${c.placeId} job=${c.jobId} ${c.transport})${notes?.get(c.clientId) ?? ""}`
       );
     })
     .join("\n");

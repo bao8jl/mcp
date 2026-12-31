@@ -15,7 +15,7 @@ local function sign(value) return if value > 0 then 1 elseif value < 0 then -1 e
 
 --// now gives the time in seconds \\--
 return function(now)
-    local Timeline = { started = now(), entries = {}, count = 0, events = 0, recent = {}, values = {}, changes = {} }
+    local Timeline = { started = now(), entries = {}, count = 0, total = 0, events = 0, recent = {}, values = {}, changes = {} }
 
     local function push(subject, text)
         local time = now() - Timeline.started
@@ -26,9 +26,13 @@ return function(now)
         return entry
     end
 
+    --// Grows with everything that is added, repeats included \\--
+    function Timeline:Total() return self.total end
+
     --// The same event again soon after, or too many of one subject, becomes a count on a line that is there \\--
     function Timeline:Add(subject, text)
         text = shorten(text)
+        self.total += 1
         local time = now() - self.started
         local recent = {}
         for _, entry in self.recent[subject] or {} do
@@ -54,6 +58,7 @@ return function(now)
     end
 
     local function change(name, value, old, text)
+        Timeline.total += 1
         local kind = typeof(value)
         local direction = if kind == "number" and old and typeof(old.value) == "number" then sign(value - old.value)
             elseif kind == "Vector3" then "moves"

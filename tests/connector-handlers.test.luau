@@ -72,11 +72,19 @@ Instance = { new = function() return { Visible = true, Text = "Button", Destroy 
 Button.Visible, Button.GetAttributes, Button.GetTags = true, function() return { Price = 5 } end, function() return { "Sale" } end
 
 local sent = {}
+local Activity = require("../connector-src/utils/activity")
+local inputTime, focused, Began = 1000, true, nil
+function isrbxactive() return focused end
+local activity = Activity({
+    InputBegan = { Connect = function(_, callback) Began = callback return { Disconnect = function() end } end },
+    InputChanged = { Connect = function() return { Disconnect = function() end } end },
+}, function() return inputTime end)
 local bridge = { Callbacks = {} }
 function bridge:BindToType(name, callback) self.Callbacks[name] = callback end
 local context = {
     Encode = Encode,
     Console = console,
+    Activity = activity,
     Resolve = Resolve,
     LogService = { GetLogHistory = function() return { { message = "game line", messageType = { Name = "MessageError" }, timestamp = os.clock() } } end },
     MarketplaceService = { GetProductInfo = function() error("HTTP 429") end },
@@ -188,6 +196,57 @@ Character.Pull = Vector3.new(1, 2, 13)
 same(call("move-character", { to = "1, 2, 3", how = "teleport" }), "Teleported. The character is at 1, 2, 13, 10 studs from there.")
 Character.Pull = nil
 same(call("move-character", { to = "1, 2, 43", how = "walk", timeoutSeconds = 5 }), "Arrived. The character is at 1, 2, 43, 0 studs from there.")
+
+-- A game with its own movement ignores MoveTo, so the keys are held that lead there as the camera looks.
+local Humanoid = { Health = 100, MoveTo = function() end }
+function Character:FindFirstChildOfClass() return Humanoid end
+Character.Spot = Vector3.new(0, 0, 0)
+workspace.CurrentCamera.CFrame = { LookVector = { X = 1, Y = 0, Z = 0 }, RightVector = { X = 0, Y = 0, Z = 1 } }
+local down, held = {}, {}
+local SendKeyEvent = context.VirtualInputManager.SendKeyEvent
+context.VirtualInputManager.SendKeyEvent = function(_, isDown, key) down[key] = isDown or nil if isDown then held[key] = true end end
+local realWait, realClock, moved = task.wait, os.clock, 0
+os.clock = function() return moved end
+task.wait = function(seconds)
+    moved += seconds or 0
+    local step = (if down.W then 1 else 0) - (if down.S then 1 else 0)
+    local side = (if down.D then 1 else 0) - (if down.A then 1 else 0)
+    Character.Spot += Vector3.new(step * 2, 0, side * 2)
+    return seconds
+end
+same(call("move-character", { to = "40, 0, 0", how = "keys", timeoutSeconds = 30 }):match("^Arrived with the movement keys%."), "Arrived with the movement keys.")
+assert(held.W and not held.S and not held.A and not held.D and next(down) == nil, "only W, and let go")
+table.clear(held)
+Character.Spot = Vector3.new(0, 0, 0)
+same(call("move-character", { to = "-40, 0, 40", how = "walk", timeoutSeconds = 30 }):match("^Arrived with the movement keys%."), "Arrived with the movement keys.")
+assert(held.S and held.D and next(down) == nil)
+task.wait = function(seconds) moved += seconds or 0 return seconds end
+Character.Spot = Vector3.new(0, 0, 0)
+same(call("move-character", { to = "40, 0, 0", how = "keys", timeoutSeconds = 30 }):match("^Stuck: something is in the way%."), "Stuck: something is in the way.")
+assert(next(down) == nil)
+task.wait, os.clock, context.VirtualInputManager.SendKeyEvent = realWait, realClock, SendKeyEvent
+
+-- Nothing takes the controls from someone who is playing, unless it is asked for.
+same(call("activity", {}), "none")
+Began()
+same(call("activity", {}), "none")
+inputTime += 60
+focused = false
+Began()
+same(call("activity", {}), "none")
+focused = true
+Began()
+inputTime += 4
+same(call("activity", {}), "4")
+for _, name in { "mouse", "keyboard", "move-character", "camera" } do
+    ok, message = pcall(call, name, { action = "press", keys = { "W" }, holdSeconds = 0, at = "5, 7, 5", to = "1, 2, 3", how = "teleport", distance = 5 })
+    assert(not ok and string.find(message, "4 s ago", 1, true), name .. ": " .. tostring(message))
+end
+same(call("keyboard", { action = "press", keys = { "W" }, holdSeconds = 0, force = true }), "press: W.")
+inputTime += 20
+same(call("keyboard", { action = "press", keys = { "W" }, holdSeconds = 0 }), "press: W.")
+Began()
+same(call("activity", {}), "24")
 
 -- The camera goes back to the kind that the game had, also after two looks.
 same(call("camera", { at = "0, 0, 0", from = "0, 5, 0" }):match("^The camera looks at"), "The camera looks at")

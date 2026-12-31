@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerClientTool } from "../../client-routing.js";
 import { z } from "zod";
 import { describeResponse, sendAndWait } from "../../factory.js";
+import { forceSchema } from "../../schemas.js";
 
 export default function register(server: McpServer): void {
   registerClientTool(
@@ -20,12 +21,13 @@ export default function register(server: McpServer): void {
         right: z.boolean().describe("Use the right button.").optional(),
         holdSeconds: z.number().min(0).max(10).describe("click: How long to hold; drag: how long it takes, at least 0.3 (default: 0.08).").optional().default(0.08),
         amount: z.number().int().min(-50).max(50).describe("scroll: Steps, up when positive and down when negative (default: 3).").optional().default(3),
+        force: forceSchema,
       }),
     },
-    async ({ action, at, to, right, holdSeconds, amount }) =>
+    async ({ action, at, to, right, holdSeconds, amount, force }) =>
       sendAndWait({
         type: "mouse",
-        data: { action, at, to, right, holdSeconds, amount },
+        data: { action, at, to, right, holdSeconds, amount, force },
         failureMessage: (response) => "Failed to use the mouse: " + describeResponse(response),
       })
   );

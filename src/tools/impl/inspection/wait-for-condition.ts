@@ -28,7 +28,7 @@ export default function register(server: McpServer): void {
         "Check Luau code in the active Roblox client again and again until its first returned value is truthy, then return the values. Use instead of repeated get-data-by-code calls, for example to wait for a round to end. Returns met=false with the last values when the time is up. Ends with an error when the client changes place.",
       inputSchema: z.object({
         code: z.string().describe("Luau that returns the condition first and optional details after it, e.g. `return Humanoid.Health <= 0, Humanoid.Health`. It runs on every check, so only read state in it."),
-        timeoutSeconds: z.number().min(1).max(110).describe("Longest wait (default: 30, max: 110).").optional().default(30),
+        timeoutSeconds: z.number().min(1).max(600).describe("Longest wait (default: 30, max: 600).").optional().default(30),
         intervalSeconds: z.number().min(0.05).max(30).describe("Time between checks (default: 0.5).").optional().default(0.5),
         threadContext: threadContextSchema,
         maxOutputChars: maxOutputCharsSchema,

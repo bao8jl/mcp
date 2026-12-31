@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -14,6 +17,8 @@ import {
 import { SendArbitraryDataToClient } from "../dist/bridge/handlers/shared/communication.js";
 import { settleRequest } from "../dist/bridge/handlers/shared/pending-requests.js";
 import { upsertScriptSources } from "../dist/bridge/handlers/shared/script-source-store.js";
+import { autoLoad } from "../dist/bridge/auto-load.js";
+import { describeLogEnd } from "../dist/platform/roblox-log.js";
 import { POST as toolPost } from "../dist/http/routes/api/tool.js";
 
 test.beforeEach(resetRegistry);
@@ -77,7 +82,7 @@ test("session defaults and concurrent per-call targets stay isolated through res
 
   const schemas = (await one.listTools()).tools;
   for (const tool of schemas) {
-    if (["list-clients", "set-active-client", "wait-for-client", "screenshot-window", "list-roblox-windows"].includes(tool.name)) continue;
+    if (["list-clients", "set-active-client", "wait-for-client", "auto-load", "screenshot-window", "list-roblox-windows"].includes(tool.name)) continue;
     assert.equal(tool.inputSchema.properties.clientId.type, "string", tool.name);
     assert.ok(!tool.inputSchema.required?.includes("clientId"), tool.name);
   }
@@ -357,4 +362,85 @@ test("a script is fetched by its path and cut to lines here", async (t) => {
   const byCode = await read({ scriptGetterSource: "return script" }, { output: source });
   assert.equal(byCode.command.source, "return script");
   assert.match(byCode.text, /-- Lines 1-4 of 4\none\ntwo\nthree\nfour$/);
+});
+
+test("a script is loaded by itself in every new place of its game, once", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "roblox-mcp-auto-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  process.env.ROBLOX_MCP_AUTO_LOAD_PATH = path.join(directory, "auto-load.json");
+  t.after(() => { delete process.env.ROBLOX_MCP_AUTO_LOAD_PATH; });
+  const file = path.join(directory, "Farm.lua");
+  fs.writeFileSync(file, "print(1)\nprint(2)");
+  const join = (place, gameId) => {
+    const id = registerClient({ username: "Alice", userId: 1, placeId: place, gameId, jobId: "j", placeName: "P", transport: "http" });
+    return { client: getClientById(id), loaded: autoLoad(id) };
+  };
+
+  const lobby = join(1, 77), client = await session(t);
+  await lobby.loaded;
+  assert.equal(lobby.client.pendingHttpCommands.length, 0);
+  assert.equal((await call(client, "auto-load", { operation: "set", filePath: path.join(directory, "None.lua") })).isError, true);
+  const set = await call(client, "auto-load", { operation: "set", filePath: file, setupCode: "print('setup')" });
+  assert.match(set.content[0].text, /Game 77: .*Farm\.lua/);
+  unregisterClient(lobby.client.clientId);
+
+  fs.writeFileSync(file, "print(3)\nprint(4)");
+  const match = join(2, 77);
+  const first = await nextCommand(match.client);
+  assert.equal(first.type, "execute");
+  assert.match(first.source, /^if getgenv\(\)\.MCP_AutoLoad then .*print\(3\)\nprint\(4\)$/s, "the newest file, with its line numbers");
+  settleRequest({ id: first.id, output: "finished" });
+  const second = await nextCommand(match.client);
+  assert.match(second.source, /print\('setup'\)/);
+  settleRequest({ id: second.id, output: "finished" });
+  await match.loaded;
+  assert.match((await call(client, "auto-load", { operation: "list" })).content[0].text, /Farm\.lua[\s\S]*finished/);
+
+  const other = join(3, 78);
+  await other.loaded;
+  assert.equal(other.client.pendingHttpCommands.length, 0, "another game gets nothing");
+  await call(client, "auto-load", { operation: "remove", gameId: 77 });
+  const later = join(4, 77);
+  await later.loaded;
+  assert.equal(later.client.pendingHttpCommands.length, 0);
+});
+
+test("a script that was loaded in the place already gets no second setup", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "roblox-mcp-auto-"));
+  t.after(() => { fs.rmSync(directory, { recursive: true, force: true }); delete process.env.ROBLOX_MCP_AUTO_LOAD_PATH; });
+  process.env.ROBLOX_MCP_AUTO_LOAD_PATH = path.join(directory, "auto-load.json");
+  const file = path.join(directory, "Farm.lua");
+  fs.writeFileSync(file, "print(1)");
+  fs.writeFileSync(process.env.ROBLOX_MCP_AUTO_LOAD_PATH, JSON.stringify([{ gameId: 77, filePath: file, setupCode: "x()" }]));
+  const id = registerClient({ username: "Alice", userId: 1, placeId: 1, gameId: 77, jobId: "j", placeName: "P", transport: "http" });
+  const loaded = autoLoad(id);
+  settleRequest({ id: (await nextCommand(getClientById(id))).id, output: "finished", printed: "MCP_AutoLoad: already loaded" });
+  await loaded;
+  assert.equal(getClientById(id).pendingHttpCommands.length, 0);
+});
+
+test("list-clients says how long ago the player touched the controls", async (t) => {
+  const alice = roblox("Alice"), client = await session(t);
+  const listed = call(client, "list-clients");
+  const command = await nextCommand(alice);
+  assert.equal(command.type, "activity");
+  settleRequest({ id: command.id, output: "4" });
+  assert.match((await listed).content[0].text, /Alice.*player active 4 s ago/);
+});
+
+test("test-feature sends the flags and waits as long as the test", async (t) => {
+  const alice = roblox("Alice"), client = await session(t);
+  const pending = call(client, "test-feature", { flags: { "Auto Farm": true }, seconds: 5, remotes: "Hit" });
+  const command = await nextCommand(alice);
+  assert.deepEqual([command.type, command.operation, command.flags, command.seconds, command.keep], ["record", "test", { "Auto Farm": true }, 5, false]);
+  settleRequest({ id: command.id, output: "Stopped after 5 s: 0 events." });
+  assert.match((await pending).content[0].text, /Stopped after 5 s/);
+});
+
+test("the end of the last log tells a close from a crash and a lost connection", () => {
+  assert.match(describeLogEnd("a\n[FLog::SingleSurfaceApp] shutDown: (stage:LuaApp).\nRenderView destroyed[2] appExiting:true\n"), /closed normally/);
+  assert.match(describeLogEnd("Sending disconnect with reason: 285\nmore\n"), /without closing down/);
+  assert.match(describeLogEnd("Sending disconnect with reason: 277\nRenderView destroyed[2] appExiting:true"), /lost the connection.*closed normally/s);
+  assert.match(describeLogEnd("Sending disconnect with reason: 267\n"), /kicked/);
+  assert.match(describeLogEnd("Sending disconnect with reason: 277\nSending disconnect with reason: 285\n"), /^(?!.*lost the connection)/s);
 });

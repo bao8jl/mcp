@@ -1,4 +1,5 @@
 import type { WebSocket } from "ws";
+import { autoLoad } from "../../bridge/auto-load.js";
 import { settleRequest } from "../../bridge/handlers/shared/pending-requests.js";
 import {
   detachClientSocket,
@@ -15,6 +16,7 @@ interface RegisterMessage {
   username?: string;
   userId?: number;
   placeId?: number;
+  gameId?: number;
   jobId?: string;
   placeName?: string;
   sessionId?: string;
@@ -56,6 +58,7 @@ export function WS(ws: WebSocket): void {
           username: info.username || "Unknown",
           userId: info.userId || 0,
           placeId: info.placeId || 0,
+          gameId: info.gameId,
           jobId: info.jobId || "",
           placeName: info.placeName || "Unknown",
           sessionId: info.sessionId,
@@ -63,6 +66,7 @@ export function WS(ws: WebSocket): void {
           ws,
         });
         ws.send(JSON.stringify({ type: "registered", clientId }));
+        void autoLoad(clientId);
         return;
       }
 

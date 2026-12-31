@@ -12,7 +12,7 @@ Choose the first tool that can answer the question:
 
 ## Client routing
 
-- `list-clients`: List connected Roblox clients and their IDs.
+- `list-clients`: List connected Roblox clients, their IDs and when the player last touched the controls. Without a client it says how Roblox ended.
 - `set-active-client`: Route later calls to one client.
 - `wait-for-client`: Wait for the game after a teleport, rejoin or crash, or start it in a place with `open=true`, which also starts Potassium when it is not running. With `rejoin=true` it joins the place again from a Roblox that is open but disconnected.
 
@@ -25,7 +25,8 @@ Choose the first tool that can answer the question:
 - `script-grep`: Search decompiled scripts by exact text or regex.
 - `get-script-content`: Read one script or a focused source range.
 - `get-console-output`: Read the console of the game and what executed code printed; narrow it with `level`, `sinceSeconds` and `filter`.
-- `record`: Record in the background and read one timeline of changed values, remote calls, errors, prints and texts on the screen. `start`, then `read` at any time, then `stop`.
+- `record`: Record in the background and read one timeline of changed values, remote calls, errors, prints and texts on the screen. `start`, then `read` at any time, then `stop`. `trace` shows who calls a function; `ignore` leaves out noisy texts. In the next place `read` still shows the last recording.
+- `test-feature`: Set flags of a script with `getgenv().Library`, record for some seconds and put them back.
 - `get-data-by-code`: Run a small Luau probe and return serialized raw values. The code must `return` its result.
 
 ## Execution and interaction
@@ -33,11 +34,12 @@ Choose the first tool that can answer the question:
 - `execute`: Run Luau for an intentional side effect; it reports compile errors, early runtime errors and printed lines, not values.
 - `wait-for-condition`: Wait until a read-only check becomes true instead of polling.
 - `execute-file`: Run a local `.luau` or `.lua` file for an intentional side effect.
+- `auto-load`: Run a file by itself in every place of a game from now on, until it is removed. It does not run in the open place, so use `execute-file` there.
 - `click-button`: Left-click a Roblox `GuiButton`. With no listener nothing reacts, so use `mouse` or look for another button.
 - `type-text-box`: Put text into a Roblox `TextBox`.
 - `mouse`: Click, hold, drag, move or scroll at a GUI object, a part in view or `x, y`.
 - `keyboard`: Press keys together, or hold them with `down` until `up`.
-- `move-character`: Walk or teleport to a place; it tells how far the character ended from it.
+- `move-character`: Walk, hold the movement keys or teleport to a place; it tells how far the character ended from it.
 - `interact`: Use a ProximityPrompt, ClickDetector or touch part.
 - `camera`: Look at a place. Call it without `at` afterwards to give the camera back.
 
